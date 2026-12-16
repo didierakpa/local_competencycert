@@ -151,14 +151,17 @@ class certificate {
             }
         }
         $now = time();
+        $expires = 0;
+        if ($path->validity) {
+            $expires = (int)(new \DateTimeImmutable('@' . $now))->modify('+' . (int)$path->validity . ' months')->format('U');
+        }
         $record = (object)[
             'pathid' => $path->id,
             'userid' => $userid,
             'number' => '',
             'code' => self::new_code(),
             'timeissued' => $now,
-            'timeexpires' => $path->validity ? (int)(new \DateTimeImmutable('@' . $now))->modify('+' . (int)$path->validity . ' months')
-                ->format('U') : 0,
+            'timeexpires' => $expires,
             'revoked' => 0,
             'timerevoked' => 0,
             'issuedby' => $issuer,

@@ -233,7 +233,8 @@ class pathway {
         [$inusers, $userparams] = $DB->get_in_or_equal(array_keys($result), SQL_PARAMS_NAMED, 'u');
         [$incomps, $compparams] = $DB->get_in_or_equal(array_keys($competencies), SQL_PARAMS_NAMED, 'c');
         $ratings = [];
-        foreach (user_competency::get_records_select("userid $inusers AND competencyid $incomps", $userparams + $compparams) as $uc) {
+        $select = "userid $inusers AND competencyid $incomps";
+        foreach (user_competency::get_records_select($select, $userparams + $compparams) as $uc) {
             $ratings[$uc->get('userid')][$uc->get('competencyid')] = $uc;
         }
         $scales = [];
@@ -276,7 +277,8 @@ class pathway {
         $competencyids = array_keys(self::competencies((int)$path->id));
         if ($competencyids) {
             [$in, $params] = $DB->get_in_or_equal($competencyids);
-            $ids = array_merge($ids, $DB->get_fieldset_select('competency_usercomp', 'userid', "competencyid $in AND grade IS NOT NULL", $params));
+            $rated = $DB->get_fieldset_select('competency_usercomp', 'userid', "competencyid $in AND grade IS NOT NULL", $params);
+            $ids = array_merge($ids, $rated);
         }
         $ids = array_merge($ids, $DB->get_fieldset_select('local_competencycert_cert', 'userid', 'pathid = ?', [$path->id]));
         $ids = array_values(array_unique(array_map('intval', $ids)));
@@ -286,7 +288,10 @@ class pathway {
         [$in, $params] = $DB->get_in_or_equal($ids);
         $fields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
         return $DB->get_records_sql(
-            "SELECT u.id, u.deleted, u.suspended, $fields FROM {user} u WHERE u.id $in AND u.deleted = 0 ORDER BY u.lastname, u.firstname, u.id",
+            "SELECT u.id, u.deleted, u.suspended, $fields
+               FROM {user} u
+              WHERE u.id $in AND u.deleted = 0
+           ORDER BY u.lastname, u.firstname, u.id",
             $params
         );
     }

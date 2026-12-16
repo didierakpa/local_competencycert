@@ -46,7 +46,8 @@ class pathway_form extends \moodleform {
         $mform->addRule('name', null, 'required', null, 'client');
         $mform->addRule('name', null, 'maxlength', 200, 'client');
 
-        $mform->addElement('textarea', 'description', get_string('description', 'local_competencycert'), ['rows' => 3, 'cols' => 60]);
+        $mform->addElement('textarea', 'description', get_string('description', 'local_competencycert'),
+            ['rows' => 3, 'cols' => 60]);
         $mform->setType('description', PARAM_TEXT);
 
         $frameworks = pathway::frameworks();

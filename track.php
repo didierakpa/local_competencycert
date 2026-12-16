@@ -32,6 +32,25 @@ $context = context_system::instance();
 require_capability('local/competencycert:assess', $context);
 $canmanage = has_capability('local/competencycert:manage', $context);
 
+/**
+ * A small POST form with hidden fields and one button.
+ *
+ * @param moodle_url $url
+ * @param array $hidden name => value
+ * @param string $button html of the control(s) before the submit button
+ * @param string $label
+ * @param string $class
+ * @return string
+ */
+function local_competencycert_postform(moodle_url $url, array $hidden, string $button, string $label, string $class): string {
+    $html = html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+    foreach ($hidden as $name => $value) {
+        $html .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => $name, 'value' => $value]);
+    }
+    $html .= $button . html_writer::tag('button', $label, ['type' => 'submit', 'class' => $class]);
+    return html_writer::tag('form', $html, ['method' => 'post', 'action' => $url->out(false), 'class' => 'd-inline']);
+}
+
 $id = required_param('id', PARAM_INT);
 $path = pathway::get($id);
 $self = new moodle_url('/local/competencycert/track.php', ['id' => $id]);
@@ -140,24 +159,16 @@ foreach ($users as $uid => $user) {
         $actions[] = html_writer::link(new moodle_url('/local/competencycert/certificate.php', ['id' => $active->id]),
             get_string('downloadpdf', 'local_competencycert'));
         if ($canmanage) {
-            $actions[] = html_writer::tag('form', html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey',
-                'value' => sesskey()]) . html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'revoke'])
-                . html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'certid', 'value' => $active->id])
-                . html_writer::empty_tag('input', ['type' => 'text', 'name' => 'reason', 'required' => 'required', 'size' => 14,
-                    'placeholder' => get_string('revokereason', 'local_competencycert')])
-                . html_writer::tag('button', get_string('revoke', 'local_competencycert'), ['type' => 'submit',
-                    'class' => 'btn btn-link p-0 ms-1']),
-                ['method' => 'post', 'action' => $self->out(false), 'class' => 'd-inline']);
+            $reason = html_writer::empty_tag('input', ['type' => 'text', 'name' => 'reason', 'required' => 'required',
+                'size' => 14, 'placeholder' => get_string('revokereason', 'local_competencycert')]);
+            $actions[] = local_competencycert_postform($self, ['action' => 'revoke', 'certid' => $active->id], $reason,
+                get_string('revoke', 'local_competencycert'), 'btn btn-link p-0 ms-1');
         }
     } else if ($p['eligible']) {
         $status = get_string('eligible', 'local_competencycert');
         if ($canmanage) {
-            $actions[] = html_writer::tag('form', html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey',
-                'value' => sesskey()]) . html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'issue'])
-                . html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'userid', 'value' => $uid])
-                . html_writer::tag('button', get_string('issue', 'local_competencycert'), ['type' => 'submit',
-                    'class' => 'btn btn-primary btn-sm']),
-                ['method' => 'post', 'action' => $self->out(false), 'class' => 'd-inline']);
+            $actions[] = local_competencycert_postform($self, ['action' => 'issue', 'userid' => $uid], '',
+                get_string('issue', 'local_competencycert'), 'btn btn-primary btn-sm');
         }
     } else {
         $status = get_string('inprogress', 'local_competencycert');

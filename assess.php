@@ -54,6 +54,7 @@ if ($form->is_cancelled()) {
 }
 if ($data = $form->get_data()) {
     $usercontext = context_user::instance($userid);
+    $fs = get_file_storage();
     $changed = 0;
     foreach (pathway::competencies($id) as $cid => $info) {
         $uc = user_competency::get_record(['userid' => $userid, 'competencyid' => $cid]);
@@ -61,8 +62,24 @@ if ($data = $form->get_data()) {
         $new = (int)$data->{'grade_' . $cid};
         $note = trim((string)$data->{'note_' . $cid});
         $url = trim((string)$data->{'url_' . $cid});
-        if ($new === $old && $note === '' && $url === '') {
+        $hasfile = !empty($data->{'file_' . $cid}) && count($fs->get_area_files(
+            context_user::instance($USER->id)->id, 'user', 'draft', $data->{'file_' . $cid}, 'id', false)) > 0;
+        if ($new === $old && $note === '' && $url === '' && !$hasfile) {
             continue;
+        }
+        if ($hasfile) {
+            // The file is kept with the person assessed; the evidence links to it and the link, if any, goes in the comment.
+            $itemid = (int)$DB->get_field_sql("SELECT COALESCE(MAX(itemid), 0) + 1 FROM {files}
+                WHERE component = 'local_competencycert' AND filearea = 'evidence'");
+            file_save_draft_area_files($data->{'file_' . $cid}, $usercontext->id, 'local_competencycert', 'evidence', $itemid,
+                ['subdirs' => 0, 'maxfiles' => 1]);
+            $stored = $fs->get_area_files($usercontext->id, 'local_competencycert', 'evidence', $itemid, 'id', false);
+            $file = reset($stored);
+            if ($url !== '') {
+                $note = trim($note . ' ' . $url);
+            }
+            $url = moodle_url::make_pluginfile_url($usercontext->id, 'local_competencycert', 'evidence', $itemid,
+                $file->get_filepath(), $file->get_filename())->out(false);
         }
         $action = $new !== $old ? evidence::ACTION_OVERRIDE : evidence::ACTION_LOG;
         api::add_evidence(

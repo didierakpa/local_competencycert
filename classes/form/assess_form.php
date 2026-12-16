@@ -63,6 +63,9 @@ class assess_form extends \moodleform {
             $mform->setDefault('grade_' . $id, $grade === null ? 0 : (int)$grade);
             $mform->addElement('text', 'note_' . $id, get_string('comment', 'local_competencycert'), ['size' => 70]);
             $mform->setType('note_' . $id, PARAM_TEXT);
+            $mform->addElement('filemanager', 'file_' . $id, get_string('evidencefile', 'local_competencycert'), null, [
+                'subdirs' => 0, 'maxfiles' => 1, 'maxbytes' => get_user_max_upload_file_size(\context_system::instance()),
+                'accepted_types' => '*']);
             $mform->addElement('text', 'url_' . $id, get_string('evidenceurl', 'local_competencycert'), ['size' => 70]);
             $mform->setType('url_' . $id, PARAM_URL);
         }

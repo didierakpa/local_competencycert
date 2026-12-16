@@ -56,6 +56,7 @@ class provider implements
             'issuedby' => 'privacy:metadata:cert:issuedby',
             'snapshot' => 'privacy:metadata:cert:snapshot',
         ], 'privacy:metadata:cert');
+        $collection->add_subsystem_link('core_files', [], 'privacy:metadata:files');
         return $collection;
     }
 
@@ -71,6 +72,12 @@ class provider implements
             'SELECT ctx.id FROM {context} ctx JOIN {local_competencycert_cert} c ON c.userid = :userid OR c.issuedby = :issuer
               WHERE ctx.contextlevel = :level',
             ['userid' => $userid, 'issuer' => $userid, 'level' => CONTEXT_SYSTEM]
+        );
+        $list->add_from_sql(
+            "SELECT DISTINCT ctx.id FROM {context} ctx JOIN {files} f ON f.contextid = ctx.id
+              WHERE ctx.contextlevel = :level AND ctx.instanceid = :userid AND f.component = 'local_competencycert'
+                    AND f.filearea = 'evidence'",
+            ['level' => CONTEXT_USER, 'userid' => $userid]
         );
         return $list;
     }
@@ -95,6 +102,11 @@ class provider implements
     public static function export_user_data(approved_contextlist $contextlist) {
         global $DB;
         $userid = $contextlist->get_user()->id;
+        $usercontext = \context_user::instance($userid);
+        if (in_array($usercontext->id, $contextlist->get_contextids())) {
+            writer::with_context($usercontext)->export_area_files(
+                [get_string('pluginname', 'local_competencycert')], 'local_competencycert', 'evidence', false);
+        }
         $certs = $DB->get_records('local_competencycert_cert', ['userid' => $userid], 'timeissued');
         if (!$certs || !in_array(SYSCONTEXTID, $contextlist->get_contextids())) {
             return;
@@ -127,6 +139,8 @@ class provider implements
         global $DB;
         if ($context->contextlevel === CONTEXT_SYSTEM) {
             $DB->delete_records('local_competencycert_cert');
+        } else if ($context->contextlevel === CONTEXT_USER) {
+            get_file_storage()->delete_area_files($context->id, 'local_competencycert', 'evidence');
         }
     }
 
@@ -139,6 +153,10 @@ class provider implements
         global $DB;
         if (in_array(SYSCONTEXTID, $contextlist->get_contextids())) {
             $DB->delete_records('local_competencycert_cert', ['userid' => $contextlist->get_user()->id]);
+        }
+        $usercontext = \context_user::instance($contextlist->get_user()->id);
+        if (in_array($usercontext->id, $contextlist->get_contextids())) {
+            get_file_storage()->delete_area_files($usercontext->id, 'local_competencycert', 'evidence');
         }
     }
 

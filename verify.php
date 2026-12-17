@@ -22,10 +22,9 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require_once(__DIR__ . '/../../config.php');
-
 // This page is public on purpose: anybody holding a certificate code can check it.
-// phpcs:disable moodle.Files.RequireLogin.Missing
+// phpcs:ignore moodle.Files.RequireLogin.Missing
+require_once(__DIR__ . '/../../config.php');
 
 use local_competencycert\local\certificate;
 

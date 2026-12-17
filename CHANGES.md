@@ -1,5 +1,8 @@
 # Changes
 
+## 1.0.2 (2026-12-18)
+- Compatible with Moodle 5.3. Continuous integration now also runs on 5.3 (PostgreSQL 17 and MariaDB).
+
 ## 1.0.1 (2026-12-17)
 - Tracking page: issue and revoke controls on their own line; label fix.
 

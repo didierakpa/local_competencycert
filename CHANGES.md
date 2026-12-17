@@ -1,5 +1,8 @@
 # Changes
 
+## 1.0.1 (2026-12-17)
+- Tracking page: issue and revoke controls on their own line; label fix.
+
 ## 1.0.0 (2026-12-17)
 - Stable. Continuous integration passes on Moodle 5.0, 5.1 and 5.2 with PostgreSQL and MariaDB:
   PHPUnit, Moodle code style, PHPDoc, plugin validation and upgrade savepoints.

@@ -166,6 +166,7 @@ foreach ($users as $uid => $user) {
         new moodle_url('/local/competencycert/assess.php', ['id' => $id, 'userid' => $uid]),
         get_string('assess', 'local_competencycert')
     )];
+    $forms = [];
     if ($active) {
         $status = get_string('status_valid', 'local_competencycert') . ' — ' . s($active->number);
         $actions[] = html_writer::link(
@@ -175,18 +176,18 @@ foreach ($users as $uid => $user) {
         if ($canmanage) {
             $reason = html_writer::empty_tag('input', ['type' => 'text', 'name' => 'reason', 'required' => 'required',
                 'size' => 14, 'placeholder' => get_string('revokereason', 'local_competencycert')]);
-            $actions[] = local_competencycert_postform(
+            $forms[] = local_competencycert_postform(
                 $self,
                 ['action' => 'revoke', 'certid' => $active->id],
                 $reason,
                 get_string('revoke', 'local_competencycert'),
-                'btn btn-link p-0 ms-1'
+                'btn btn-link p-0 ms-2'
             );
         }
     } else if ($p['eligible']) {
         $status = get_string('eligible', 'local_competencycert');
         if ($canmanage) {
-            $actions[] = local_competencycert_postform(
+            $forms[] = local_competencycert_postform(
                 $self,
                 ['action' => 'issue', 'userid' => $uid],
                 '',
@@ -203,7 +204,11 @@ foreach ($users as $uid => $user) {
         }
     }
     $row[] = $status;
-    $row[] = implode(' | ', $actions);
+    $cell = implode(' | ', $actions);
+    foreach ($forms as $form) {
+        $cell .= html_writer::div($form, 'mt-1');
+    }
+    $row[] = $cell;
     $table->data[] = $row;
 }
 echo html_writer::table($table);

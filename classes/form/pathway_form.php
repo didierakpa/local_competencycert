@@ -73,6 +73,21 @@ class pathway_form extends \moodleform {
         $mform->setDefault('validity', 0);
         $mform->addHelpButton('validity', 'validity', 'local_competencycert');
 
+        $mform->addElement('header', 'certheader', get_string('certificate', 'local_competencycert'));
+        $mform->setExpanded('certheader', false);
+        $mform->addElement('text', 'certtitle', get_string('certtitle', 'local_competencycert'), ['size' => 60]);
+        $mform->setType('certtitle', PARAM_TEXT);
+        $mform->addElement('textarea', 'certtext', get_string('certtext', 'local_competencycert'), ['rows' => 3, 'cols' => 60]);
+        $mform->setType('certtext', PARAM_TEXT);
+        $mform->addHelpButton('certtext', 'certtext', 'local_competencycert');
+        $mform->addElement('advcheckbox', 'showlist', get_string('showlist', 'local_competencycert'));
+        $mform->setDefault('showlist', 1);
+        if ($path) {
+            $mform->addElement('static', 'previewlink', '', \html_writer::link(
+                new \moodle_url('/local/competencycert/certificate.php', ['preview' => $path->id]),
+                get_string('previewcert', 'local_competencycert'), ['target' => '_blank']));
+        }
+
         if ($path) {
             $mform->hardFreeze('frameworkid');
             $mform->addElement('header', 'competenciesheader', get_string('competencies', 'local_competencycert'));

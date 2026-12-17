@@ -28,6 +28,14 @@ use local_competencycert\local\certificate;
 
 require_login();
 $context = context_system::instance();
+$PAGE->set_context($context);
+$PAGE->set_url('/local/competencycert/certificate.php');
+$preview = optional_param('preview', 0, PARAM_INT);
+if ($preview) {
+    require_capability('local/competencycert:manage', $context);
+    certificate::send_pdf(certificate::sample(\local_competencycert\local\pathway::get($preview)));
+    die;
+}
 $cert = $DB->get_record('local_competencycert_cert', ['id' => required_param('id', PARAM_INT)], '*', MUST_EXIST);
 if ((int)$cert->userid !== (int)$USER->id) {
     require_capability('local/competencycert:assess', $context);

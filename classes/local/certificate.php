@@ -168,6 +168,9 @@ class certificate {
             'snapshot' => json_encode([
                 'holder' => fullname($user),
                 'pathway' => $path->name,
+                'title' => trim((string)$path->certtitle),
+                'text' => self::resolve_text((string)$path->certtext, fullname($user), $path->name),
+                'showlist' => (int)$path->showlist,
                 'items' => $items,
                 'issuer' => self::issuer_name(),
                 'signer' => trim((string)get_config('local_competencycert', 'signer')),
@@ -217,6 +220,84 @@ class certificate {
     }
 
     /**
+     * Replace the placeholders of a text written by the manager.
+     *
+     * @param string $text
+     * @param string $holder
+     * @param string $pathway
+     * @return string
+     */
+    public static function resolve_text(string $text, string $holder, string $pathway): string {
+        return trim(strtr($text, ['{holder}' => $holder, '{pathway}' => $pathway]));
+    }
+
+    /**
+     * An example certificate, to preview the layout of a pathway.
+     *
+     * @param stdClass $path
+     * @return stdClass
+     */
+    public static function sample(stdClass $path): stdClass {
+        $items = [];
+        foreach (array_slice(pathway::competencies((int)$path->id), 0, 4) as $info) {
+            $items[] = ['name' => pathway::label($info['competency']), 'level' => ''];
+        }
+        $holder = get_string('sampleholder', 'local_competencycert');
+        return (object)[
+            'id' => 0,
+            'number' => 'CC-' . date('Y') . '-00000',
+            'code' => 'XXXX-XXXX-XXXX',
+            'timeissued' => time(),
+            'timeexpires' => $path->validity ? time() + (int)$path->validity * 30 * DAYSECS : 0,
+            'snapshot' => json_encode([
+                'holder' => $holder,
+                'pathway' => $path->name,
+                'title' => trim((string)$path->certtitle),
+                'text' => self::resolve_text((string)$path->certtext, $holder, $path->name),
+                'showlist' => (int)$path->showlist,
+                'items' => $items,
+                'issuer' => self::issuer_name(),
+                'signer' => trim((string)get_config('local_competencycert', 'signer')),
+            ]),
+        ];
+    }
+
+    /**
+     * An image chosen in the settings, as a string.
+     *
+     * @param string $area logo or signature
+     * @return string|null file content
+     */
+    private static function setting_image(string $area): ?string {
+        $files = get_file_storage()->get_area_files(\context_system::instance()->id, 'local_competencycert', $area, 0,
+            'sortorder, itemid, filepath, filename', false);
+        $file = reset($files);
+        return $file ? $file->get_content() : null;
+    }
+
+    /**
+     * Draw an image inside a box, keeping its proportions.
+     *
+     * @param \pdf $pdf
+     * @param string|null $data
+     * @param float $x
+     * @param float $y
+     * @param float $w
+     * @param float $h
+     * @param string $align horizontal alignment: L, C or R
+     */
+    private static function draw_image(\pdf $pdf, ?string $data, float $x, float $y, float $w, float $h, string $align): void {
+        if ($data === null) {
+            return;
+        }
+        try {
+            $pdf->Image('@' . $data, $x, $y, $w, $h, '', '', '', false, 300, '', false, false, 0, $align . 'M');
+        } catch (\Throwable $e) {
+            debugging('Certificate image ignored: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
+    }
+
+    /**
      * Send the certificate as a PDF to the browser.
      *
      * @param stdClass $cert
@@ -226,6 +307,9 @@ class certificate {
         require_once($CFG->libdir . '/pdflib.php');
         $data = json_decode((string)$cert->snapshot, true);
         $fmt = get_string('strftimedatefullshort', 'langconfig');
+        $hex = (string)get_config('local_competencycert', 'colour');
+        $colour = preg_match('/^#?([0-9a-f]{6})$/i', $hex, $m) ? array_map('hexdec', str_split($m[1], 2)) : [38, 70, 120];
+
         $pdf = new \pdf('L', 'mm', 'A4', true, 'UTF-8');
         $pdf->SetCreator('Moodle');
         $pdf->SetTitle($cert->number);
@@ -234,9 +318,9 @@ class certificate {
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->AddPage();
-        $pdf->SetLineStyle(['width' => 0.8, 'color' => [38, 70, 120]]);
+        $pdf->SetLineStyle(['width' => 0.8, 'color' => $colour]);
         $pdf->Rect(10, 10, 277, 190);
-        $pdf->SetLineStyle(['width' => 0.2, 'color' => [38, 70, 120]]);
+        $pdf->SetLineStyle(['width' => 0.2, 'color' => $colour]);
         $pdf->Rect(13, 13, 271, 184);
 
         $center = function (string $text, string $style, int $size, int $y, array $color = [30, 30, 30]) use ($pdf) {
@@ -245,31 +329,44 @@ class certificate {
             $pdf->SetXY(20, $y);
             $pdf->Cell(257, $size / 2, $text, 0, 1, 'C');
         };
+        self::draw_image($pdf, self::setting_image('logo'), 20, 16, 50, 20, 'L');
         $center($data['issuer'] ?? '', '', 14, 24, [90, 90, 90]);
-        $center(get_string('pdf_title', 'local_competencycert'), 'B', 34, 38, [38, 70, 120]);
+        $title = trim((string)($data['title'] ?? ''));
+        $center($title !== '' ? $title : get_string('pdf_title', 'local_competencycert'), 'B', 34, 38, $colour);
         $center(get_string('pdf_awarded', 'local_competencycert'), '', 13, 62, [90, 90, 90]);
         $center($data['holder'] ?? '', 'B', 28, 72);
-        $center(get_string('pdf_for', 'local_competencycert'), '', 13, 92, [90, 90, 90]);
-        $center($data['pathway'] ?? '', 'B', 20, 101, [38, 70, 120]);
+
+        $text = trim((string)($data['text'] ?? ''));
+        if ($text !== '') {
+            $pdf->SetFont('freesans', '', 14);
+            $pdf->SetTextColor(60, 60, 60);
+            $pdf->SetXY(30, 92);
+            $pdf->MultiCell(237, 7, $text, 0, 'C', false, 1);
+        } else {
+            $center(get_string('pdf_for', 'local_competencycert'), '', 13, 92, [90, 90, 90]);
+            $center($data['pathway'] ?? '', 'B', 20, 101, $colour);
+        }
 
         $items = $data['items'] ?? [];
-        if ($items) {
+        if ($items && ($data['showlist'] ?? 1)) {
             $pdf->SetFont('freesans', '', 10);
             $pdf->SetTextColor(60, 60, 60);
-            $text = implode('  ·  ', array_map(fn($i) => $i['name'] . ($i['level'] !== '' ? ' — ' . $i['level'] : ''), $items));
+            $list = implode('  ·  ', array_map(fn($i) => $i['name'] . ($i['level'] !== '' ? ' — ' . $i['level'] : ''), $items));
             $pdf->SetXY(30, 116);
-            $pdf->MultiCell(237, 5, $text, 0, 'C', false, 1);
+            $pdf->MultiCell(237, 5, $list, 0, 'C', false, 1);
         }
 
         $dates = get_string('pdf_issued', 'local_competencycert', userdate($cert->timeissued, $fmt));
         if ($cert->timeexpires) {
             $dates .= '  ·  ' . get_string('pdf_expires', 'local_competencycert', userdate($cert->timeexpires, $fmt));
         }
-        $center($dates, '', 11, 150, [60, 60, 60]);
+        $center($dates, '', 11, 138, [60, 60, 60]);
+        self::draw_image($pdf, self::setting_image('signature'), 195, 142, 75, 17, 'C');
         if (!empty($data['signer'])) {
             $pdf->SetFont('freesans', 'I', 11);
-            $pdf->SetXY(180, 160);
-            $pdf->Cell(90, 6, $data['signer'], 'T', 0, 'C');
+            $pdf->SetTextColor(60, 60, 60);
+            $pdf->SetXY(195, 160);
+            $pdf->Cell(75, 6, $data['signer'], 'T', 0, 'C');
         }
 
         $pdf->SetFont('freesans', '', 9);
@@ -280,6 +377,12 @@ class certificate {
         $pdf->SetFont('freesans', '', 8);
         $pdf->MultiCell(120, 4, get_string('pdf_verify', 'local_competencycert', self::verify_url($cert)->out(false)), 0, 'L');
         $pdf->write2DBarcode(self::verify_url($cert)->out(false), 'QRCODE,M', 140, 165, 24, 24, ['border' => false], 'N');
+        $footer = trim((string)get_config('local_competencycert', 'footer'));
+        if ($footer !== '') {
+            $pdf->SetFont('freesans', '', 8);
+            $pdf->SetXY(175, 170);
+            $pdf->MultiCell(100, 4, $footer, 0, 'R');
+        }
         $pdf->Output($cert->number . '.pdf', 'I');
     }
 }

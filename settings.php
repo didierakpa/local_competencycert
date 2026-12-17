@@ -41,4 +41,35 @@ if ($hassiteconfig) {
         '',
         PARAM_TEXT
     ));
+    $settings->add(new admin_setting_configstoredfile(
+        'local_competencycert/logo',
+        get_string('logo', 'local_competencycert'),
+        get_string('logo_desc', 'local_competencycert'),
+        'logo',
+        0,
+        ['maxfiles' => 1, 'accepted_types' => ['.png', '.jpg', '.jpeg']]
+    ));
+    $settings->add(new admin_setting_configstoredfile(
+        'local_competencycert/signature',
+        get_string('signature', 'local_competencycert'),
+        get_string('signature_desc', 'local_competencycert'),
+        'signature',
+        0,
+        ['maxfiles' => 1, 'accepted_types' => ['.png', '.jpg', '.jpeg']]
+    ));
+    $settings->add(new admin_setting_configcolourpicker(
+        'local_competencycert/colour',
+        get_string('colour', 'local_competencycert'),
+        get_string('colour_desc', 'local_competencycert'),
+        '#264678'
+    ));
+    $settings->add(new admin_setting_configtextarea(
+        'local_competencycert/footer',
+        get_string('footer', 'local_competencycert'),
+        get_string('footer_desc', 'local_competencycert'),
+        '',
+        PARAM_TEXT,
+        60,
+        2
+    ));
 }

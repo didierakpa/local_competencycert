@@ -124,6 +124,9 @@ class pathway {
             'cohortid' => (int)($data->cohortid ?? 0),
             'mincount' => max(0, (int)($data->mincount ?? 0)),
             'validity' => max(0, (int)($data->validity ?? 0)),
+            'certtitle' => \core_text::substr(trim((string)($data->certtitle ?? '')), 0, 200),
+            'certtext' => trim((string)($data->certtext ?? '')),
+            'showlist' => (int)!empty($data->showlist),
             'timemodified' => time(),
         ];
         if (!empty($data->id)) {

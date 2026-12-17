@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.0 (2026-12-17)
+- Customisable certificate: logo, signature image, colour and footer in the site settings; title, text under the name
+  and optional competency list per pathway; preview of the layout. An issued certificate keeps its title and text.
+
 ## 0.2.0 (2026-12-17)
 - Tested on Moodle 5.0 and 5.2 (PostgreSQL): full browser run, install/uninstall/reinstall, French interface.
 - Mastered count shown over the number of competencies; person search labelled.

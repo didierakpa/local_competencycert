@@ -24,6 +24,9 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+// This page is public on purpose: anybody holding a certificate code can check it.
+// phpcs:disable moodle.Files.RequireLogin.Missing
+
 use local_competencycert\local\certificate;
 
 $code = optional_param('code', '', PARAM_TEXT);

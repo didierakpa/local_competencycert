@@ -46,7 +46,15 @@ final class certificate_test extends \advanced_testcase {
         $this->setAdminUser();
         set_config('enabled', 1, 'core_competency');
         $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
-        $framework = $generator->create_framework();
+        $scale = $this->getDataGenerator()->create_scale(['scale' => 'Not competent,Competent']);
+        $framework = $generator->create_framework([
+            'scaleid' => $scale->id,
+            'scaleconfiguration' => json_encode([
+                ['scaleid' => (string)$scale->id],
+                ['id' => 1, 'scaledefault' => 1, 'proficient' => 0],
+                ['id' => 2, 'scaledefault' => 0, 'proficient' => 1],
+            ]),
+        ]);
         $ids = [];
         for ($i = 1; $i <= 3; $i++) {
             $ids[] = (int)$generator->create_competency(['competencyframeworkid' => $framework->get('id')])->get('id');
@@ -68,8 +76,19 @@ final class certificate_test extends \advanced_testcase {
      * @param int $competencyid
      */
     private function master(int $userid, int $competencyid): void {
-        api::add_evidence($userid, $competencyid, \context_user::instance($userid), evidence::ACTION_OVERRIDE,
-            'evidence_assessed', 'local_competencycert', 'Tester', false, null, 2);
+        $context = \context_user::instance($userid);
+        api::add_evidence(
+            $userid,
+            $competencyid,
+            $context,
+            evidence::ACTION_OVERRIDE,
+            'evidence_assessed',
+            'local_competencycert',
+            'Tester',
+            false,
+            null,
+            2
+        );
     }
 
     /**

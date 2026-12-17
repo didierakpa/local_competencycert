@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_competencycert';
-$plugin->version   = 2026121602;
+$plugin->version   = 2026121700;
 $plugin->requires  = 2025041400;
 $plugin->supported = [500, 502];
-$plugin->maturity  = MATURITY_BETA;
-$plugin->release   = '0.1.2';
+$plugin->maturity  = MATURITY_RC;
+$plugin->release   = '0.2.0';

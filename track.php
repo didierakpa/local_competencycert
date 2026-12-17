@@ -75,6 +75,7 @@ if ($action && $canmanage) {
 $users = pathway::participants($path);
 $progress = pathway::progress($path, array_keys($users));
 $competencies = pathway::competencies($id);
+$count = count($competencies);
 $certs = [];
 foreach (certificate::for_path($id) as $cert) {
     $certs[$cert->userid][] = $cert;
@@ -99,7 +100,7 @@ if (optional_param('download', 0, PARAM_BOOL)) {
             $row[] = $p['items'][$cid]['level'];
         }
         $cert = certificate::active($id, $uid);
-        $row[] = $p['achieved'] . '/' . $p['needed'];
+        $row[] = $p['achieved'] . '/' . $count;
         $row[] = $cert ? get_string('status_valid', 'local_competencycert') :
             ($p['eligible'] ? get_string('eligible', 'local_competencycert') : get_string('inprogress', 'local_competencycert'));
         $row[] = $cert ? $cert->number : '';
@@ -125,7 +126,6 @@ echo $OUTPUT->heading(format_string($path->name), 3);
 if (trim((string)$path->description) !== '') {
     echo html_writer::tag('p', s($path->description));
 }
-$count = count($competencies);
 echo html_writer::tag('p', get_string('rule_summary', 'local_competencycert',
     (object)['needed' => pathway::needed($path, $count), 'total' => $count])
     . ($path->validity ? ' ' . get_string('validity_summary', 'local_competencycert', $path->validity) : ''));
@@ -150,7 +150,7 @@ foreach ($users as $uid => $user) {
         $row[] = $item['level'] === '' ? '—' : html_writer::span(s($item['level']),
             $item['proficient'] ? 'badge bg-success text-white' : 'badge bg-secondary text-white');
     }
-    $row[] = $p['achieved'] . '/' . $p['needed'];
+    $row[] = $p['achieved'] . '/' . $count;
     $active = certificate::active($id, $uid);
     $actions = [html_writer::link(new moodle_url('/local/competencycert/assess.php', ['id' => $id, 'userid' => $uid]),
         get_string('assess', 'local_competencycert'))];
@@ -186,6 +186,5 @@ echo html_writer::table($table);
 if ($competencies) {
     echo html_writer::tag('p', get_string('requiredlegend', 'local_competencycert'), ['class' => 'text-muted small']);
 }
-echo $OUTPUT->heading(get_string('assessperson', 'local_competencycert'), 4);
 $adduser->display();
 echo $OUTPUT->footer();

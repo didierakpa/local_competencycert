@@ -38,7 +38,7 @@ class adduser_form extends \moodleform {
         $mform = $this->_form;
         $mform->addElement('hidden', 'id', $this->_customdata['id']);
         $mform->setType('id', PARAM_INT);
-        $mform->addElement('autocomplete', 'userid', '', [], [
+        $mform->addElement('autocomplete', 'userid', get_string('assessperson', 'local_competencycert'), [], [
             'multiple' => false,
             'ajax' => 'core_user/form_user_selector',
             'valuehtmlcallback' => function ($userid) {

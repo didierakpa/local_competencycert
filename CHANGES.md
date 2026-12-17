@@ -1,5 +1,10 @@
 # Changes
 
+## 0.2.0 (2026-12-17)
+- Tested on Moodle 5.0 and 5.2 (PostgreSQL): full browser run, install/uninstall/reinstall, French interface.
+- Mastered count shown over the number of competencies; person search labelled.
+- Release candidate.
+
 ## 0.1.2 (2026-12-16)
 - Code style fixes, PHPUnit tests (not yet run), beta maturity.
 

@@ -105,7 +105,11 @@ class provider implements
         $usercontext = \context_user::instance($userid);
         if (in_array($usercontext->id, $contextlist->get_contextids())) {
             writer::with_context($usercontext)->export_area_files(
-                [get_string('pluginname', 'local_competencycert')], 'local_competencycert', 'evidence', false);
+                [get_string('pluginname', 'local_competencycert')],
+                'local_competencycert',
+                'evidence',
+                false
+            );
         }
         $certs = $DB->get_records('local_competencycert_cert', ['userid' => $userid], 'timeissued');
         if (!$certs || !in_array(SYSCONTEXTID, $contextlist->get_contextids())) {

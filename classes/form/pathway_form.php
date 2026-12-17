@@ -46,8 +46,12 @@ class pathway_form extends \moodleform {
         $mform->addRule('name', null, 'required', null, 'client');
         $mform->addRule('name', null, 'maxlength', 200, 'client');
 
-        $mform->addElement('textarea', 'description', get_string('description', 'local_competencycert'),
-            ['rows' => 3, 'cols' => 60]);
+        $mform->addElement(
+            'textarea',
+            'description',
+            get_string('description', 'local_competencycert'),
+            ['rows' => 3, 'cols' => 60]
+        );
         $mform->setType('description', PARAM_TEXT);
 
         $frameworks = pathway::frameworks();
@@ -85,7 +89,9 @@ class pathway_form extends \moodleform {
         if ($path) {
             $mform->addElement('static', 'previewlink', '', \html_writer::link(
                 new \moodle_url('/local/competencycert/certificate.php', ['preview' => $path->id]),
-                get_string('previewcert', 'local_competencycert'), ['target' => '_blank']));
+                get_string('previewcert', 'local_competencycert'),
+                ['target' => '_blank']
+            ));
         }
 
         if ($path) {

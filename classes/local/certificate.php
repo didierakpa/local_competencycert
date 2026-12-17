@@ -269,8 +269,14 @@ class certificate {
      * @return string|null file content
      */
     private static function setting_image(string $area): ?string {
-        $files = get_file_storage()->get_area_files(\context_system::instance()->id, 'local_competencycert', $area, 0,
-            'sortorder, itemid, filepath, filename', false);
+        $files = get_file_storage()->get_area_files(
+            \context_system::instance()->id,
+            'local_competencycert',
+            $area,
+            0,
+            'sortorder, itemid, filepath, filename',
+            false
+        );
         $file = reset($files);
         return $file ? $file->get_content() : null;
     }

@@ -53,11 +53,15 @@ if ($canmanage || $canassess) {
         $frameworks = \local_competencycert\local\pathway::frameworks();
         foreach ($paths as $path) {
             $count = count(\local_competencycert\local\pathway::competencies((int)$path->id));
-            $actions = [html_writer::link(new moodle_url('/local/competencycert/track.php', ['id' => $path->id]),
-                get_string('tracking', 'local_competencycert'))];
+            $actions = [html_writer::link(
+                new moodle_url('/local/competencycert/track.php', ['id' => $path->id]),
+                get_string('tracking', 'local_competencycert')
+            )];
             if ($canmanage) {
-                $actions[] = html_writer::link(new moodle_url('/local/competencycert/pathway.php', ['id' => $path->id]),
-                    get_string('edit'));
+                $actions[] = html_writer::link(
+                    new moodle_url('/local/competencycert/pathway.php', ['id' => $path->id]),
+                    get_string('edit')
+                );
             }
             $table->data[] = [
                 format_string($path->name),
@@ -71,8 +75,11 @@ if ($canmanage || $canassess) {
         echo html_writer::table($table);
     }
     if ($canmanage) {
-        echo $OUTPUT->single_button(new moodle_url('/local/competencycert/pathway.php'),
-            get_string('addpathway', 'local_competencycert'), 'get');
+        echo $OUTPUT->single_button(
+            new moodle_url('/local/competencycert/pathway.php'),
+            get_string('addpathway', 'local_competencycert'),
+            'get'
+        );
     }
 }
 
@@ -95,7 +102,8 @@ if (!$mine) {
             get_string('status_' . $state, 'local_competencycert'),
             $state === 'revoked' ? '' : html_writer::link(
                 new moodle_url('/local/competencycert/certificate.php', ['id' => $cert->id]),
-                get_string('downloadpdf', 'local_competencycert')),
+                get_string('downloadpdf', 'local_competencycert')
+            ),
         ];
     }
     echo html_writer::table($table);

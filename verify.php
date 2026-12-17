@@ -38,12 +38,14 @@ $PAGE->set_title(get_string('verifytitle', 'local_competencycert'));
 $PAGE->set_heading(get_string('verifytitle', 'local_competencycert'));
 
 echo $OUTPUT->header();
-echo html_writer::tag('form',
+echo html_writer::tag(
+    'form',
     html_writer::tag('label', get_string('code', 'local_competencycert'), ['for' => 'cc-code', 'class' => 'me-2'])
     . html_writer::empty_tag('input', ['type' => 'text', 'name' => 'code', 'id' => 'cc-code', 'size' => 18,
         'value' => s($code), 'class' => 'form-control d-inline-block w-auto me-2', 'placeholder' => 'XXXX-XXXX-XXXX'])
     . html_writer::tag('button', get_string('verify', 'local_competencycert'), ['type' => 'submit', 'class' => 'btn btn-primary']),
-    ['method' => 'get', 'action' => $PAGE->url->out(false), 'class' => 'mb-4']);
+    ['method' => 'get', 'action' => $PAGE->url->out(false), 'class' => 'mb-4']
+);
 
 if (trim($code) !== '') {
     $cert = certificate::by_code($code);
@@ -53,8 +55,10 @@ if (trim($code) !== '') {
         $data = json_decode((string)$cert->snapshot, true);
         $state = certificate::status($cert);
         $fmt = get_string('strftimedatefullshort', 'langconfig');
-        echo $OUTPUT->notification(get_string('verify_' . $state, 'local_competencycert'),
-            $state === 'valid' ? 'success' : 'error');
+        echo $OUTPUT->notification(
+            get_string('verify_' . $state, 'local_competencycert'),
+            $state === 'valid' ? 'success' : 'error'
+        );
         $rows = [
             [get_string('holder', 'local_competencycert'), s($data['holder'] ?? '')],
             [get_string('pathway', 'local_competencycert'), s($data['pathway'] ?? '')],

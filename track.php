@@ -115,8 +115,10 @@ if (optional_param('download', 0, PARAM_BOOL)) {
 $PAGE->set_title(format_string($path->name));
 $PAGE->set_heading(get_string('pluginname', 'local_competencycert'));
 
-$adduser = new \local_competencycert\form\adduser_form(new moodle_url('/local/competencycert/track.php', ['id' => $id]),
-    ['id' => $id]);
+$adduser = new \local_competencycert\form\adduser_form(
+    new moodle_url('/local/competencycert/track.php', ['id' => $id]),
+    ['id' => $id]
+);
 if ($data = $adduser->get_data()) {
     redirect(new moodle_url('/local/competencycert/assess.php', ['id' => $id, 'userid' => $data->userid]));
 }
@@ -126,11 +128,17 @@ echo $OUTPUT->heading(format_string($path->name), 3);
 if (trim((string)$path->description) !== '') {
     echo html_writer::tag('p', s($path->description));
 }
-echo html_writer::tag('p', get_string('rule_summary', 'local_competencycert',
-    (object)['needed' => pathway::needed($path, $count), 'total' => $count])
+echo html_writer::tag('p', get_string(
+    'rule_summary',
+    'local_competencycert',
+    (object)['needed' => pathway::needed($path, $count), 'total' => $count]
+)
     . ($path->validity ? ' ' . get_string('validity_summary', 'local_competencycert', $path->validity) : ''));
-echo html_writer::div($OUTPUT->single_button(new moodle_url($self, ['download' => 1]),
-    get_string('exportcsv', 'local_competencycert'), 'get'), 'mb-3');
+echo html_writer::div($OUTPUT->single_button(
+    new moodle_url($self, ['download' => 1]),
+    get_string('exportcsv', 'local_competencycert'),
+    'get'
+), 'mb-3');
 
 $table = new html_table();
 $table->attributes['class'] = 'generaltable table-sm';
@@ -147,28 +155,44 @@ foreach ($users as $uid => $user) {
     $row = [fullname($user)];
     foreach ($competencies as $cid => $info) {
         $item = $p['items'][$cid];
-        $row[] = $item['level'] === '' ? '—' : html_writer::span(s($item['level']),
-            $item['proficient'] ? 'badge bg-success text-white' : 'badge bg-secondary text-white');
+        $row[] = $item['level'] === '' ? '—' : html_writer::span(
+            s($item['level']),
+            $item['proficient'] ? 'badge bg-success text-white' : 'badge bg-secondary text-white'
+        );
     }
     $row[] = $p['achieved'] . '/' . $count;
     $active = certificate::active($id, $uid);
-    $actions = [html_writer::link(new moodle_url('/local/competencycert/assess.php', ['id' => $id, 'userid' => $uid]),
-        get_string('assess', 'local_competencycert'))];
+    $actions = [html_writer::link(
+        new moodle_url('/local/competencycert/assess.php', ['id' => $id, 'userid' => $uid]),
+        get_string('assess', 'local_competencycert')
+    )];
     if ($active) {
         $status = get_string('status_valid', 'local_competencycert') . ' — ' . s($active->number);
-        $actions[] = html_writer::link(new moodle_url('/local/competencycert/certificate.php', ['id' => $active->id]),
-            get_string('downloadpdf', 'local_competencycert'));
+        $actions[] = html_writer::link(
+            new moodle_url('/local/competencycert/certificate.php', ['id' => $active->id]),
+            get_string('downloadpdf', 'local_competencycert')
+        );
         if ($canmanage) {
             $reason = html_writer::empty_tag('input', ['type' => 'text', 'name' => 'reason', 'required' => 'required',
                 'size' => 14, 'placeholder' => get_string('revokereason', 'local_competencycert')]);
-            $actions[] = local_competencycert_postform($self, ['action' => 'revoke', 'certid' => $active->id], $reason,
-                get_string('revoke', 'local_competencycert'), 'btn btn-link p-0 ms-1');
+            $actions[] = local_competencycert_postform(
+                $self,
+                ['action' => 'revoke', 'certid' => $active->id],
+                $reason,
+                get_string('revoke', 'local_competencycert'),
+                'btn btn-link p-0 ms-1'
+            );
         }
     } else if ($p['eligible']) {
         $status = get_string('eligible', 'local_competencycert');
         if ($canmanage) {
-            $actions[] = local_competencycert_postform($self, ['action' => 'issue', 'userid' => $uid], '',
-                get_string('issue', 'local_competencycert'), 'btn btn-primary btn-sm');
+            $actions[] = local_competencycert_postform(
+                $self,
+                ['action' => 'issue', 'userid' => $uid],
+                '',
+                get_string('issue', 'local_competencycert'),
+                'btn btn-primary btn-sm'
+            );
         }
     } else {
         $status = get_string('inprogress', 'local_competencycert');

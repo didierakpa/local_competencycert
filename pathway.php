@@ -77,13 +77,19 @@ echo $OUTPUT->header();
 echo $OUTPUT->heading($PAGE->title);
 if (!pathway::frameworks()) {
     echo $OUTPUT->notification(get_string('noframeworks', 'local_competencycert'), 'warning');
-    echo $OUTPUT->single_button(new moodle_url('/admin/tool/lp/competencyframeworks.php',
-        ['pagecontextid' => $context->id]), get_string('manageframeworks', 'local_competencycert'), 'get');
+    echo $OUTPUT->single_button(new moodle_url(
+        '/admin/tool/lp/competencyframeworks.php',
+        ['pagecontextid' => $context->id]
+    ), get_string('manageframeworks', 'local_competencycert'), 'get');
 } else {
     $form->display();
     if ($path) {
-        echo $OUTPUT->single_button(new moodle_url($self, ['delete' => 1, 'sesskey' => sesskey()]),
-            get_string('deletepathway', 'local_competencycert'), 'post', ['class' => 'mt-3']);
+        echo $OUTPUT->single_button(
+            new moodle_url($self, ['delete' => 1, 'sesskey' => sesskey()]),
+            get_string('deletepathway', 'local_competencycert'),
+            'post',
+            ['class' => 'mt-3']
+        );
     }
 }
 echo $OUTPUT->footer();

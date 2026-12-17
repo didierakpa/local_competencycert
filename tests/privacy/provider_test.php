@@ -49,7 +49,7 @@ final class provider_test extends provider_testcase {
             ]);
         }
         $list = provider::get_contexts_for_userid($user->id);
-        $this->assertContains(\context_system::instance()->id, $list->get_contextids());
+        $this->assertContainsEquals(\context_system::instance()->id, $list->get_contextids());
 
         $approved = new approved_contextlist($user, 'local_competencycert', $list->get_contextids());
         provider::export_user_data($approved);

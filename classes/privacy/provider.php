@@ -103,7 +103,7 @@ class provider implements
         global $DB;
         $userid = $contextlist->get_user()->id;
         $usercontext = \context_user::instance($userid);
-        if (in_array($usercontext->id, $contextlist->get_contextids())) {
+        if (in_array($usercontext->id, $contextlist->get_contextids(), false)) {
             writer::with_context($usercontext)->export_area_files(
                 [get_string('pluginname', 'local_competencycert')],
                 'local_competencycert',
@@ -112,7 +112,7 @@ class provider implements
             );
         }
         $certs = $DB->get_records('local_competencycert_cert', ['userid' => $userid], 'timeissued');
-        if (!$certs || !in_array(SYSCONTEXTID, $contextlist->get_contextids())) {
+        if (!$certs || !in_array(SYSCONTEXTID, $contextlist->get_contextids(), false)) {
             return;
         }
         $out = [];
@@ -155,11 +155,11 @@ class provider implements
      */
     public static function delete_data_for_user(approved_contextlist $contextlist) {
         global $DB;
-        if (in_array(SYSCONTEXTID, $contextlist->get_contextids())) {
+        if (in_array(SYSCONTEXTID, $contextlist->get_contextids(), false)) {
             $DB->delete_records('local_competencycert_cert', ['userid' => $contextlist->get_user()->id]);
         }
         $usercontext = \context_user::instance($contextlist->get_user()->id);
-        if (in_array($usercontext->id, $contextlist->get_contextids())) {
+        if (in_array($usercontext->id, $contextlist->get_contextids(), false)) {
             get_file_storage()->delete_area_files($usercontext->id, 'local_competencycert', 'evidence');
         }
     }

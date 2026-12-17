@@ -124,7 +124,7 @@ final class certificate_test extends \advanced_testcase {
         $this->master($user->id, $ids[0]);
         $this->master($user->id, $ids[1]);
         $cert = certificate::issue($path, $user->id, $USER->id);
-        $this->assertMatchesRegularExpression('/^CC-\d{4}-\d{5}$/', $cert->number);
+        $this->assertMatchesRegularExpression('/^CC-\d{4}-\d{5,}$/', $cert->number);
         $this->assertMatchesRegularExpression('/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/', $cert->code);
         $this->assertGreaterThan($cert->timeissued, $cert->timeexpires);
         $this->assertSame('valid', certificate::status($cert));

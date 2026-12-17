@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.0 (2026-12-17)
+- Stable. Continuous integration passes on Moodle 5.0, 5.1 and 5.2 with PostgreSQL and MariaDB:
+  PHPUnit, Moodle code style, PHPDoc, plugin validation and upgrade savepoints.
+
 ## 0.3.0 (2026-12-17)
 - Customisable certificate: logo, signature image, colour and footer in the site settings; title, text under the name
   and optional competency list per pathway; preview of the layout. An issued certificate keeps its title and text.

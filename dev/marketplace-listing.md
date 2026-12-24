@@ -23,7 +23,7 @@ The plugin implements Moodle's Privacy API: certificates and evidence files are 
 
 ### Permissions
 * `local/competencycert:assess` – rate competencies and see tracking tables.
-* `local/competencycert:manage` – create pathways, issue and revoke certificates, change settings.
+* `local/competencycert:manage` – create pathways, issue and revoke certificates. Site settings are changed by an administrator.
 * Learners see only their own certificates.
 
 ### Requirements

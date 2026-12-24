@@ -1,5 +1,13 @@
 # Changes
 
+## 1.0.3 (2026-12-24)
+- Tracking page: fixed the CSV export, which stopped on an error page.
+- Certificate: competencies that do not fit are listed on a second page; long names and texts are printed smaller.
+  The preview shows all the competencies of the pathway.
+- Certificate, CSV export and verification page: an ampersand in a name is no longer printed as an HTML entity.
+- Privacy: evidence files are covered by bulk deletion and removed with a deleted user; revocation reason and date declared
+  and exported; the issuer is removed from the certificates when the data of that person is erased.
+
 ## 1.0.2 (2026-12-18)
 - Compatible with Moodle 5.3. Continuous integration now also runs on 5.3 (PostgreSQL 17 and MariaDB).
 

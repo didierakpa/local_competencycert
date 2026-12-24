@@ -30,6 +30,7 @@ use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use local_competencycert\local\certificate;
 
 /**
  * Certificates are the personal data of this plugin. Ratings and evidence belong to the core competency system.
@@ -53,6 +54,8 @@ class provider implements
             'timeissued' => 'privacy:metadata:cert:timeissued',
             'timeexpires' => 'privacy:metadata:cert:timeexpires',
             'revoked' => 'privacy:metadata:cert:revoked',
+            'revokedreason' => 'privacy:metadata:cert:revokedreason',
+            'timerevoked' => 'privacy:metadata:cert:timerevoked',
             'issuedby' => 'privacy:metadata:cert:issuedby',
             'snapshot' => 'privacy:metadata:cert:snapshot',
         ], 'privacy:metadata:cert');
@@ -88,14 +91,20 @@ class provider implements
      * @param userlist $userlist
      */
     public static function get_users_in_context(userlist $userlist) {
-        if ($userlist->get_context()->contextlevel !== CONTEXT_SYSTEM) {
-            return;
+        $context = $userlist->get_context();
+        if ($context->contextlevel === CONTEXT_SYSTEM) {
+            $userlist->add_from_sql('userid', 'SELECT userid FROM {local_competencycert_cert}', []);
+            $userlist->add_from_sql('issuedby', 'SELECT issuedby FROM {local_competencycert_cert} WHERE issuedby > 0', []);
+        } else if (
+            $context->contextlevel === CONTEXT_USER
+            && !get_file_storage()->is_area_empty($context->id, 'local_competencycert', 'evidence')
+        ) {
+            $userlist->add_user($context->instanceid);
         }
-        $userlist->add_from_sql('userid', 'SELECT userid FROM {local_competencycert_cert}', []);
     }
 
     /**
-     * Export the certificates of a user.
+     * Export the certificates and the evidence files of a user, and the numbers of the certificates this user issued.
      *
      * @param approved_contextlist $contextlist
      */
@@ -111,26 +120,32 @@ class provider implements
                 false
             );
         }
+        if (!in_array(SYSCONTEXTID, $contextlist->get_contextids(), false)) {
+            return;
+        }
         $certs = $DB->get_records('local_competencycert_cert', ['userid' => $userid], 'timeissued');
-        if (!$certs || !in_array(SYSCONTEXTID, $contextlist->get_contextids(), false)) {
+        $issued = $DB->get_fieldset_select('local_competencycert_cert', 'number', 'issuedby = ?', [$userid]);
+        if (!$certs && !$issued) {
             return;
         }
         $out = [];
         foreach ($certs as $cert) {
-            $data = json_decode((string)$cert->snapshot, true) ?: [];
+            $data = certificate::snapshot($cert);
             $out[] = [
                 'number' => $cert->number,
                 'code' => $cert->code,
                 'pathway' => $data['pathway'] ?? '',
-                'items' => $data['items'] ?? [],
+                'items' => $data['items'],
                 'issued' => \core_privacy\local\request\transform::datetime($cert->timeissued),
                 'expires' => $cert->timeexpires ? \core_privacy\local\request\transform::datetime($cert->timeexpires) : '',
                 'revoked' => \core_privacy\local\request\transform::yesno($cert->revoked),
+                'revokedon' => $cert->revoked ? \core_privacy\local\request\transform::datetime($cert->timerevoked) : '',
+                'revokedreason' => (string)$cert->revokedreason,
             ];
         }
         writer::with_context(\context_system::instance())->export_data(
             [get_string('pluginname', 'local_competencycert')],
-            (object)['certificates' => $out]
+            (object)['certificates' => $out, 'issued' => $issued]
         );
     }
 
@@ -149,14 +164,13 @@ class provider implements
     }
 
     /**
-     * Delete the certificates of a user.
+     * Delete the certificates and the evidence files of a user.
      *
      * @param approved_contextlist $contextlist
      */
     public static function delete_data_for_user(approved_contextlist $contextlist) {
-        global $DB;
         if (in_array(SYSCONTEXTID, $contextlist->get_contextids(), false)) {
-            $DB->delete_records('local_competencycert_cert', ['userid' => $contextlist->get_user()->id]);
+            self::delete_certificates([$contextlist->get_user()->id]);
         }
         $usercontext = \context_user::instance($contextlist->get_user()->id);
         if (in_array($usercontext->id, $contextlist->get_contextids(), false)) {
@@ -165,16 +179,31 @@ class provider implements
     }
 
     /**
-     * Delete the certificates of several users.
+     * Delete the certificates and the evidence files of several users.
      *
      * @param approved_userlist $userlist
      */
     public static function delete_data_for_users(approved_userlist $userlist) {
+        $context = $userlist->get_context();
+        if ($context->contextlevel === CONTEXT_SYSTEM) {
+            self::delete_certificates($userlist->get_userids());
+        } else if ($context->contextlevel === CONTEXT_USER && in_array($context->instanceid, $userlist->get_userids(), false)) {
+            get_file_storage()->delete_area_files($context->id, 'local_competencycert', 'evidence');
+        }
+    }
+
+    /**
+     * Delete the certificates of users. Those they issued belong to their holders: only the name of the issuer is removed.
+     *
+     * @param int[] $userids
+     */
+    private static function delete_certificates(array $userids): void {
         global $DB;
-        if ($userlist->get_context()->contextlevel !== CONTEXT_SYSTEM) {
+        if (!$userids) {
             return;
         }
-        [$in, $params] = $DB->get_in_or_equal($userlist->get_userids());
+        [$in, $params] = $DB->get_in_or_equal($userids);
         $DB->delete_records_select('local_competencycert_cert', "userid $in", $params);
+        $DB->set_field_select('local_competencycert_cert', 'issuedby', 0, "issuedby $in", $params);
     }
 }

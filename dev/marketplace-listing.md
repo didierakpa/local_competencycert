@@ -43,8 +43,8 @@ A certificate issued with this plugin is a certificate of your organisation. The
 8. `08-site-settings.png` – Site settings: logo, signature, colour, footer.
 9. `09-my-certificates.png` – A learner's own certificates.
 
-## Release notes (1.0.2)
-Stable release. Compatible with Moodle 5.0 to 5.3. Continuous integration on PostgreSQL and MariaDB runs PHPUnit, Moodle code style, PHPDoc, plugin validation and upgrade savepoint checks.
+## Release notes (1.0.3)
+Fixes the CSV export, long competency lists on the certificate and ampersands in names; completes the privacy support. Compatible with Moodle 5.0 to 5.3. Continuous integration on PostgreSQL and MariaDB runs PHPUnit, Moodle code style, PHPDoc, plugin validation and upgrade savepoint checks.
 
 ## Links
 * Source code and issue tracker: https://github.com/didierakpa/moodle-local_competencycert
@@ -53,7 +53,7 @@ Stable release. Compatible with Moodle 5.0 to 5.3. Continuous integration on Pos
 
 ## Before you submit (checklist)
 1. Add the repository URL and, if asked, a documentation link (the README can serve).
-2. Upload `local_competencycert_1.0.2_marketplace.zip` (English only).
+2. Upload `local_competencycert_1.0.3_marketplace.zip` (English only).
 3. Use the nine screenshots above.
 4. Choose the category "Local plugins"; price: free.
 5. Remember that review is done once for a free plugin and its delay is not guaranteed.

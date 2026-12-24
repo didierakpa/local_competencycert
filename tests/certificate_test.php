@@ -143,6 +143,52 @@ final class certificate_test extends \advanced_testcase {
     }
 
     /**
+     * Names are plain text in the CSV export and on the certificate.
+     */
+    public function test_csv_and_plain_names(): void {
+        global $USER;
+        [$path, $ids, $user] = $this->setup_pathway();
+        $competency = new \core_competency\competency($ids[0]);
+        $competency->set('shortname', 'Research & development');
+        $competency->update();
+        $this->master($user->id, $ids[0]);
+        $this->master($user->id, $ids[1]);
+        $cert = certificate::issue($path, $user->id, $USER->id);
+
+        $csv = pathway::csv($path)->print_csv_data(true);
+        $this->assertStringContainsString('Research & development', $csv);
+        $this->assertStringContainsString($user->email, $csv);
+        $this->assertStringContainsString($cert->number, $csv);
+        $this->assertStringNotContainsString('&amp;', $csv);
+
+        $this->assertStringStartsWith('Research & development', certificate::snapshot($cert)['items'][0]['name']);
+        $old = (object)['snapshot' => json_encode(['issuer' => 'A &amp; B', 'items' => [['name' => 'C &amp; D', 'level' => 'E']]])];
+        $this->assertSame('A & B', certificate::snapshot($old)['issuer']);
+        $this->assertSame('C & D', certificate::snapshot($old)['items'][0]['name']);
+    }
+
+    /**
+     * A long list of competencies goes to a second page.
+     */
+    public function test_pdf_pages(): void {
+        global $USER;
+        [$path, $ids, $user] = $this->setup_pathway();
+        $this->master($user->id, $ids[0]);
+        $this->master($user->id, $ids[1]);
+        $cert = certificate::issue($path, $user->id, $USER->id);
+        $this->assertSame(1, certificate::pdf($cert)->getNumPages());
+
+        $data = certificate::snapshot($cert);
+        $data['items'] = array_fill(0, 30, ['name' => str_repeat('Long name ', 8), 'level' => 'Competent']);
+        $cert->snapshot = json_encode($data);
+        $this->assertSame(2, certificate::pdf($cert)->getNumPages());
+
+        $data['showlist'] = 0;
+        $cert->snapshot = json_encode($data);
+        $this->assertSame(1, certificate::pdf($cert)->getNumPages());
+    }
+
+    /**
      * A person outside the cohort cannot be assessed.
      */
     public function test_cohort_limit(): void {

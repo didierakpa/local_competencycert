@@ -29,12 +29,13 @@ namespace local_competencycert;
  */
 class observer {
     /**
-     * Delete the certificates of a deleted user.
+     * Delete the certificates and the evidence files of a deleted user.
      *
      * @param \core\event\user_deleted $event
      */
     public static function user_deleted(\core\event\user_deleted $event): void {
         global $DB;
         $DB->delete_records('local_competencycert_cert', ['userid' => (int)$event->objectid]);
+        get_file_storage()->delete_area_files($event->contextid, 'local_competencycert', 'evidence');
     }
 }

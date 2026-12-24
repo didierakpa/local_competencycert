@@ -25,6 +25,8 @@
 namespace local_competencycert\privacy;
 
 use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
+use core_privacy\local\request\userlist;
 use core_privacy\tests\provider_testcase;
 
 /**
@@ -58,5 +60,61 @@ final class provider_test extends provider_testcase {
         provider::delete_data_for_user($approved);
         $this->assertFalse($DB->record_exists('local_competencycert_cert', ['userid' => $user->id]));
         $this->assertTrue($DB->record_exists('local_competencycert_cert', ['userid' => $other->id]));
+    }
+
+    /**
+     * Store an evidence file for a user.
+     *
+     * @param \stdClass $user
+     * @return \context_user
+     */
+    private function add_file(\stdClass $user): \context_user {
+        $context = \context_user::instance($user->id);
+        get_file_storage()->create_file_from_string([
+            'contextid' => $context->id, 'component' => 'local_competencycert', 'filearea' => 'evidence',
+            'itemid' => 1, 'filepath' => '/', 'filename' => 'evidence.txt',
+        ], 'Evidence');
+        return $context;
+    }
+
+    /**
+     * Evidence files are found and erased in bulk, and removed with the user.
+     */
+    public function test_evidence_files(): void {
+        $this->resetAfterTest();
+        $fs = get_file_storage();
+        $user = $this->getDataGenerator()->create_user();
+        $context = $this->add_file($user);
+
+        $list = new userlist($context, 'local_competencycert');
+        provider::get_users_in_context($list);
+        $this->assertEquals([$user->id], $list->get_userids());
+        provider::delete_data_for_users(new approved_userlist($context, 'local_competencycert', [$user->id]));
+        $this->assertTrue($fs->is_area_empty($context->id, 'local_competencycert', 'evidence'));
+
+        $this->add_file($user);
+        delete_user($user);
+        $this->assertTrue($fs->is_area_empty($context->id, 'local_competencycert', 'evidence'));
+    }
+
+    /**
+     * Erasing the issuer keeps the certificate of the holder.
+     */
+    public function test_issuer(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $holder = $this->getDataGenerator()->create_user();
+        $issuer = $this->getDataGenerator()->create_user();
+        $id = $DB->insert_record('local_competencycert_cert', (object)[
+            'pathid' => 1, 'userid' => $holder->id, 'number' => 'CC-2026-00001', 'code' => 'AAAA-BBBB-CCCC',
+            'timeissued' => time(), 'issuedby' => $issuer->id, 'snapshot' => '{}',
+        ]);
+        $context = \context_system::instance();
+        $list = new userlist($context, 'local_competencycert');
+        provider::get_users_in_context($list);
+        $this->assertEqualsCanonicalizing([$holder->id, $issuer->id], $list->get_userids());
+
+        provider::delete_data_for_users(new approved_userlist($context, 'local_competencycert', [$issuer->id]));
+        $this->assertEquals(0, $DB->get_field('local_competencycert_cert', 'issuedby', ['id' => $id], MUST_EXIST));
     }
 }

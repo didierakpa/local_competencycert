@@ -111,6 +111,17 @@ class pathway {
     }
 
     /**
+     * Name of a competency as plain text, for the PDF and the CSV export.
+     *
+     * @param competency $competency
+     * @return string
+     */
+    public static function plain_label(competency $competency): string {
+        $idnumber = trim((string)$competency->get('idnumber'));
+        return format_string($competency->get('shortname'), true, ['escape' => false]) . ($idnumber !== '' ? " ($idnumber)" : '');
+    }
+
+    /**
      * Create or update the pathway itself.
      *
      * @param stdClass $data id (0 to create), name, description, frameworkid, cohortid, mincount, validity
@@ -202,14 +213,15 @@ class pathway {
      * Levels of a scale, in order.
      *
      * @param competency $competency
+     * @param bool $escape false for plain text
      * @return string[] grade value (1 to n) => name
      */
-    public static function scale_items(competency $competency): array {
+    public static function scale_items(competency $competency, bool $escape = true): array {
         $scale = $competency->get_scale();
         $scale->load_items();
         $out = [];
         foreach (array_values($scale->scale_items) as $index => $name) {
-            $out[$index + 1] = format_string($name);
+            $out[$index + 1] = format_string($name, true, ['escape' => $escape]);
         }
         return $out;
     }
@@ -219,7 +231,7 @@ class pathway {
      *
      * @param stdClass $path
      * @param int[] $userids
-     * @return array user id => ['items' => competency id => ['grade' => ?int, 'level' => string, 'proficient' => bool],
+     * @return array user id => ['items' => competency id => ['grade' => ?int, 'level' => plain text, 'proficient' => bool],
      *                'achieved' => int, 'needed' => int, 'missing' => int required competencies not mastered, 'eligible' => bool]
      */
     public static function progress(stdClass $path, array $userids): array {
@@ -242,7 +254,7 @@ class pathway {
         }
         $scales = [];
         foreach ($competencies as $id => $info) {
-            $scales[$id] = self::scale_items($info['competency']);
+            $scales[$id] = self::scale_items($info['competency'], false);
         }
         foreach ($result as $userid => &$row) {
             foreach ($competencies as $id => $info) {
@@ -297,6 +309,50 @@ class pathway {
            ORDER BY u.lastname, u.firstname, u.id",
             $params
         );
+    }
+
+    /**
+     * Tracking table of a pathway as a CSV file.
+     *
+     * @param stdClass $path
+     * @return \csv_export_writer
+     */
+    public static function csv(stdClass $path): \csv_export_writer {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/csvlib.class.php');
+        $id = (int)$path->id;
+        $fmt = get_string('strftimedatefullshort', 'langconfig');
+        $users = self::participants($path);
+        $progress = self::progress($path, array_keys($users));
+        $competencies = self::competencies($id);
+        $emails = $users ? $DB->get_records_list('user', 'id', array_keys($users), '', 'id, email') : [];
+
+        $head = [get_string('fullname'), get_string('email')];
+        foreach ($competencies as $info) {
+            $head[] = self::plain_label($info['competency']);
+        }
+        foreach (['achieved', 'status', 'number', 'issued', 'expires'] as $name) {
+            $head[] = get_string($name, 'local_competencycert');
+        }
+        $writer = new \csv_export_writer();
+        $writer->set_filename('pathway-' . $id);
+        $writer->add_data($head);
+        foreach ($users as $uid => $user) {
+            $p = $progress[$uid];
+            $cert = certificate::active($id, $uid);
+            $row = [fullname($user), $emails[$uid]->email];
+            foreach (array_keys($competencies) as $cid) {
+                $row[] = $p['items'][$cid]['level'];
+            }
+            $status = $cert ? 'status_valid' : ($p['eligible'] ? 'eligible' : 'inprogress');
+            $row[] = $p['achieved'] . '/' . count($competencies);
+            $row[] = get_string($status, 'local_competencycert');
+            $row[] = $cert ? $cert->number : '';
+            $row[] = $cert ? userdate($cert->timeissued, $fmt) : '';
+            $row[] = $cert && $cert->timeexpires ? userdate($cert->timeexpires, $fmt) : '';
+            $writer->add_data($row);
+        }
+        return $writer;
     }
 
     /**

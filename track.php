@@ -54,7 +54,6 @@ function local_competencycert_postform(moodle_url $url, array $hidden, string $b
 $id = required_param('id', PARAM_INT);
 $path = pathway::get($id);
 $self = new moodle_url('/local/competencycert/track.php', ['id' => $id]);
-$fmt = get_string('strftimedatefullshort', 'langconfig');
 $PAGE->set_context($context);
 $PAGE->set_url($self);
 
@@ -72,6 +71,12 @@ if ($action && $canmanage) {
     }
 }
 
+// CSV export.
+if (optional_param('download', 0, PARAM_BOOL)) {
+    pathway::csv($path)->download_file();
+    die;
+}
+
 $users = pathway::participants($path);
 $progress = pathway::progress($path, array_keys($users));
 $competencies = pathway::competencies($id);
@@ -79,37 +84,6 @@ $count = count($competencies);
 $certs = [];
 foreach (certificate::for_path($id) as $cert) {
     $certs[$cert->userid][] = $cert;
-}
-
-// CSV export.
-if (optional_param('download', 0, PARAM_BOOL)) {
-    $head = [get_string('fullname'), get_string('email')];
-    foreach ($competencies as $info) {
-        $head[] = pathway::label($info['competency']);
-    }
-    $head = array_merge($head, [get_string('achieved', 'local_competencycert'), get_string('status', 'local_competencycert'),
-        get_string('number', 'local_competencycert'), get_string('issued', 'local_competencycert'),
-        get_string('expires', 'local_competencycert')]);
-    $writer = new csv_export_writer();
-    $writer->set_filename('pathway-' . $id);
-    $writer->add_data($head);
-    foreach ($users as $uid => $user) {
-        $p = $progress[$uid];
-        $row = [fullname($user), core_user::get_user($uid)->email];
-        foreach ($competencies as $cid => $info) {
-            $row[] = $p['items'][$cid]['level'];
-        }
-        $cert = certificate::active($id, $uid);
-        $row[] = $p['achieved'] . '/' . $count;
-        $row[] = $cert ? get_string('status_valid', 'local_competencycert') :
-            ($p['eligible'] ? get_string('eligible', 'local_competencycert') : get_string('inprogress', 'local_competencycert'));
-        $row[] = $cert ? $cert->number : '';
-        $row[] = $cert ? userdate($cert->timeissued, $fmt) : '';
-        $row[] = $cert && $cert->timeexpires ? userdate($cert->timeexpires, $fmt) : '';
-        $writer->add_data($row);
-    }
-    $writer->download_file();
-    die;
 }
 
 $PAGE->set_title(format_string($path->name));

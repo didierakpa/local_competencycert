@@ -51,7 +51,7 @@ if (trim($code) !== '') {
     if (!$cert) {
         echo $OUTPUT->notification(get_string('verify_unknown', 'local_competencycert'), 'error');
     } else {
-        $data = json_decode((string)$cert->snapshot, true);
+        $data = certificate::snapshot($cert);
         $state = certificate::status($cert);
         $fmt = get_string('strftimedatefullshort', 'langconfig');
         echo $OUTPUT->notification(

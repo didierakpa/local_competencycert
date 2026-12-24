@@ -147,7 +147,7 @@ class certificate {
         $items = [];
         foreach (pathway::competencies((int)$path->id) as $id => $info) {
             if ($progress['items'][$id]['proficient']) {
-                $items[] = ['name' => pathway::label($info['competency']), 'level' => $progress['items'][$id]['level']];
+                $items[] = ['name' => pathway::plain_label($info['competency']), 'level' => $progress['items'][$id]['level']];
             }
         }
         $now = time();
@@ -199,14 +199,29 @@ class certificate {
     }
 
     /**
-     * Name of the organisation on the certificates.
+     * Name of the organisation on the certificates, as plain text.
      *
      * @return string
      */
     public static function issuer_name(): string {
         global $SITE;
         $name = trim((string)get_config('local_competencycert', 'issuer'));
-        return $name !== '' ? $name : format_string($SITE->fullname);
+        return $name !== '' ? $name : format_string($SITE->fullname, true, ['escape' => false]);
+    }
+
+    /**
+     * What was kept on the day of issue, as plain text.
+     *
+     * @param stdClass $cert
+     * @return array
+     */
+    public static function snapshot(stdClass $cert): array {
+        $data = json_decode((string)$cert->snapshot, true) ?: [];
+        // Up to version 1.0.2 these names were stored with HTML entities.
+        $plain = fn($text) => html_entity_decode((string)$text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $data['issuer'] = $plain($data['issuer'] ?? '');
+        $data['items'] = array_map(fn($item) => array_map($plain, $item), $data['items'] ?? []);
+        return $data;
     }
 
     /**
@@ -239,8 +254,8 @@ class certificate {
      */
     public static function sample(stdClass $path): stdClass {
         $items = [];
-        foreach (array_slice(pathway::competencies((int)$path->id), 0, 4) as $info) {
-            $items[] = ['name' => pathway::label($info['competency']), 'level' => ''];
+        foreach (pathway::competencies((int)$path->id) as $info) {
+            $items[] = ['name' => pathway::plain_label($info['competency']), 'level' => ''];
         }
         $holder = get_string('sampleholder', 'local_competencycert');
         return (object)[
@@ -304,14 +319,45 @@ class certificate {
     }
 
     /**
+     * Largest font size at which a text fits in a box. The font of the document is left at that size.
+     *
+     * @param \pdf $pdf
+     * @param string $text
+     * @param float $w width of the box
+     * @param float $h height of the box
+     * @param int $max preferred size
+     * @param int $min smallest size
+     * @return int|null null when the text does not fit, even at the smallest size
+     */
+    private static function fit(\pdf $pdf, string $text, float $w, float $h, int $max, int $min): ?int {
+        for ($size = $max; $size >= $min; $size--) {
+            $pdf->SetFont('freesans', '', $size);
+            if ($pdf->getNumLines($text, $w) * $size / 2 <= $h) {
+                return $size;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Send the certificate as a PDF to the browser.
      *
      * @param stdClass $cert
      */
     public static function send_pdf(stdClass $cert): void {
+        self::pdf($cert)->Output($cert->number . '.pdf', 'I');
+    }
+
+    /**
+     * Build the PDF of a certificate. Competencies that do not fit on the certificate are listed on a second page.
+     *
+     * @param stdClass $cert
+     * @return \pdf
+     */
+    public static function pdf(stdClass $cert): \pdf {
         global $CFG;
         require_once($CFG->libdir . '/pdflib.php');
-        $data = json_decode((string)$cert->snapshot, true);
+        $data = self::snapshot($cert);
         $fmt = get_string('strftimedatefullshort', 'langconfig');
         $hex = (string)get_config('local_competencycert', 'colour');
         $colour = preg_match('/^#?([0-9a-f]{6})$/i', $hex, $m) ? array_map('hexdec', str_split($m[1], 2)) : [38, 70, 120];
@@ -330,36 +376,47 @@ class certificate {
         $pdf->Rect(13, 13, 271, 184);
 
         $center = function (string $text, string $style, int $size, int $y, array $color = [30, 30, 30]) use ($pdf) {
+            // A long name is printed smaller rather than out of the frame.
+            while ($size > 8 && $pdf->GetStringWidth($text, 'freesans', $style, $size) > 250) {
+                $size--;
+            }
             $pdf->SetFont('freesans', $style, $size);
             $pdf->SetTextColor(...$color);
             $pdf->SetXY(20, $y);
             $pdf->Cell(257, $size / 2, $text, 0, 1, 'C');
         };
         self::draw_image($pdf, self::setting_image('logo'), 20, 16, 50, 20, 'L');
-        $center($data['issuer'] ?? '', '', 14, 24, [90, 90, 90]);
+        $center($data['issuer'], '', 14, 24, [90, 90, 90]);
         $title = trim((string)($data['title'] ?? ''));
         $center($title !== '' ? $title : get_string('pdf_title', 'local_competencycert'), 'B', 34, 38, $colour);
         $center(get_string('pdf_awarded', 'local_competencycert'), '', 13, 62, [90, 90, 90]);
         $center($data['holder'] ?? '', 'B', 28, 72);
 
+        $items = ($data['showlist'] ?? 1) ? $data['items'] : [];
+        $names = array_map(fn($i) => $i['name'] . ($i['level'] !== '' ? ' — ' . $i['level'] : ''), $items);
         $text = trim((string)($data['text'] ?? ''));
         if ($text !== '') {
-            $pdf->SetFont('freesans', '', 14);
+            $size = self::fit($pdf, $text, 237, $names ? 23 : 44, 14, 5) ?? 5;
             $pdf->SetTextColor(60, 60, 60);
             $pdf->SetXY(30, 92);
-            $pdf->MultiCell(237, 7, $text, 0, 'C', false, 1);
+            $pdf->MultiCell(237, $size / 2, $text, 0, 'C', false, 1);
         } else {
             $center(get_string('pdf_for', 'local_competencycert'), '', 13, 92, [90, 90, 90]);
             $center($data['pathway'] ?? '', 'B', 20, 101, $colour);
         }
 
-        $items = $data['items'] ?? [];
-        if ($items && ($data['showlist'] ?? 1)) {
-            $pdf->SetFont('freesans', '', 10);
-            $pdf->SetTextColor(60, 60, 60);
-            $list = implode('  ·  ', array_map(fn($i) => $i['name'] . ($i['level'] !== '' ? ' — ' . $i['level'] : ''), $items));
-            $pdf->SetXY(30, 116);
-            $pdf->MultiCell(237, 5, $list, 0, 'C', false, 1);
+        $overflow = false;
+        if ($names) {
+            $list = implode('  ·  ', $names);
+            $size = self::fit($pdf, $list, 237, 21, 10, 8);
+            $overflow = $size === null;
+            if ($overflow) {
+                $center(get_string('pdf_nextpage', 'local_competencycert', count($names)), '', 10, 122, [60, 60, 60]);
+            } else {
+                $pdf->SetTextColor(60, 60, 60);
+                $pdf->SetXY(30, 116);
+                $pdf->MultiCell(237, $size / 2, $list, 0, 'C', false, 1);
+            }
         }
 
         $dates = get_string('pdf_issued', 'local_competencycert', userdate($cert->timeissued, $fmt));
@@ -385,10 +442,24 @@ class certificate {
         $pdf->write2DBarcode(self::verify_url($cert)->out(false), 'QRCODE,M', 140, 165, 24, 24, ['border' => false], 'N');
         $footer = trim((string)get_config('local_competencycert', 'footer'));
         if ($footer !== '') {
-            $pdf->SetFont('freesans', '', 8);
+            $size = self::fit($pdf, $footer, 100, 24, 8, 5) ?? 5;
             $pdf->SetXY(175, 170);
-            $pdf->MultiCell(100, 4, $footer, 0, 'R');
+            $pdf->MultiCell(100, $size / 2, $footer, 0, 'R');
         }
-        $pdf->Output($cert->number . '.pdf', 'I');
+
+        if ($overflow) {
+            $pdf->SetAutoPageBreak(true, 15);
+            $pdf->AddPage();
+            $center(get_string('competencies', 'local_competencycert'), 'B', 18, 18, $colour);
+            $reference = get_string('pdf_number', 'local_competencycert', $cert->number);
+            $center(($data['holder'] ?? '') . '  ·  ' . $reference, '', 11, 28, [90, 90, 90]);
+            $pdf->SetFont('freesans', '', 10);
+            $pdf->SetTextColor(60, 60, 60);
+            $pdf->SetY(40);
+            foreach ($names as $name) {
+                $pdf->MultiCell(257, 6, $name, 0, 'L', false, 1);
+            }
+        }
+        return $pdf;
     }
 }

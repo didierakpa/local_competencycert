@@ -55,6 +55,10 @@ const L = B + '/local/competencycert';
   check((await prof.content()).includes('Ready to be certified'), 'student 1 eligible');
   check((await prof.content()).includes('In progress'), 'student 2 in progress');
 
+  // csv export
+  const csv = await prof.request.get(L + '/track.php?id=' + pid + '&download=1');
+  check(csv.status() === 200 && (await csv.text()).includes('s0@example.com'), 'csv export ' + csv.status());
+
   // issue
   await Promise.all([prof.waitForNavigation(), prof.click('button:has-text("Issue the certificate")')]);
   await clean(prof, 'after issue');

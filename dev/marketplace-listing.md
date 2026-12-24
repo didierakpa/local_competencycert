@@ -54,6 +54,6 @@ A certificate issued with this plugin is a certificate of your organisation. The
 Fixes the CSV export, long competency lists on the certificate and ampersands in names; completes the privacy support. Compatible with Moodle 5.0 to 5.3. Continuous integration on PostgreSQL and MariaDB runs PHPUnit, Moodle code style, PHPDoc, plugin validation and upgrade savepoint checks.
 
 ## Links
-* Source code and issue tracker: https://github.com/didierakpa/moodle-local_competencycert
+* Source code and issue tracker: https://github.com/didierakpa/local_competencycert
 * Licence: GNU GPL v3 or later. Copyright 2026 Didier AKPA.
 * Language: English in the package; a French translation will be proposed on lang.moodle.org after approval.

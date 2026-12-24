@@ -49,7 +49,7 @@ the pathway, the organisation, the number, the dates and the status. The Privacy
 - A certificate is that of your organisation. The plugin gives it no legal or regulatory status.
 
 ## Support
-Report issues at https://github.com/didierakpa/moodle-local_competencycert/issues
+Report issues at https://github.com/didierakpa/local_competencycert/issues
 
 ## Licence
 Copyright 2026 Didier AKPA. GNU GPL v3 or later, see `LICENSE`.

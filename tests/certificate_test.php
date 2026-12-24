@@ -179,7 +179,8 @@ final class certificate_test extends \advanced_testcase {
         $this->assertSame(1, certificate::pdf($cert)->getNumPages());
 
         $data = certificate::snapshot($cert);
-        $data['items'] = array_fill(0, 30, ['name' => str_repeat('Long name ', 8), 'level' => 'Competent']);
+        $data['showlist'] = 1;
+        $data['items'] = array_fill(0, 20, ['name' => str_repeat('Long name ', 8), 'level' => 'Competent']);
         $cert->snapshot = json_encode($data);
         $this->assertSame(2, certificate::pdf($cert)->getNumPages());
 

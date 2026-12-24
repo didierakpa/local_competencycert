@@ -1,6 +1,6 @@
 const {chromium, B, check, session, clean, result} = require('./lib');
 const fs = require('fs'); const cp = require('child_process');
-const ROOT = process.env.CFGROOT || '/srv/moodle';
+const ROOT = process.env.CFGROOT;
 const php = c => cp.execSync(`php -r 'define("CLI_SCRIPT",true);require "${ROOT}/config.php"; ${c}'`).toString().trim();
 const L = B + '/local/competencycert';
 (async () => {

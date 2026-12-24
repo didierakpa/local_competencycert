@@ -1,6 +1,6 @@
 const {chromium, B, session, clean} = require('./lib');
 const fs = require('fs'); const cp = require('child_process');
-const php = c => cp.execSync(`php -r 'define("CLI_SCRIPT",true);require "/srv/moodle/config.php"; ${c}'`).toString().trim();
+const php = c => cp.execSync(`php -r 'define("CLI_SCRIPT",true);require "${process.env.CFGROOT}/config.php"; ${c}'`).toString().trim();
 const L = B + '/local/competencycert', O = '/tmp/market/';
 const SEED = JSON.parse(fs.readFileSync('/tmp/seedids.json'));
 const VP = {width: 1280, height: 760};
@@ -50,7 +50,8 @@ const upload = async (p, idx, file) => {
   const prof2 = await login(br, 'prof');
   const certid = php('echo $DB->get_field_sql("SELECT MAX(id) FROM {local_competencycert_cert}");');
   const code = php('echo $DB->get_field("local_competencycert_cert","code",["id"=>' + certid + ']);');
-  const r = await prof2.request.get(L + '/certificate.php?id=' + certid); fs.writeFileSync(O + 'certificate.pdf', await r.body());
+  // Built with an example address instead of the one of the test site.
+  php('$CFG->wwwroot="https://moodle.example.org"; file_put_contents("' + O + 'certificate.pdf", \\local_competencycert\\local\\certificate::pdf($DB->get_record("local_competencycert_cert",["id"=>' + certid + ']))->Output("", "S"));');
   cp.execSync(`pdftoppm -r 130 -png -singlefile ${O}certificate.pdf ${O}06-certificate-pdf`);
   // public verification
   const anon = await (await br.newContext({viewport: {width: 1100, height: 700}, deviceScaleFactor: 2})).newPage();

@@ -83,7 +83,7 @@ if ($canmanage || $canassess) {
     }
 }
 
-echo $OUTPUT->heading(get_string('mycertificates', 'local_competencycert'), 3);
+echo $OUTPUT->heading(get_string('mycertificates', 'local_competencycert'), 3, 'mt-4');
 $mine = \local_competencycert\local\certificate::for_user((int)$USER->id);
 if (!$mine) {
     echo html_writer::tag('p', get_string('nocertificates', 'local_competencycert'));

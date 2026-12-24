@@ -38,7 +38,8 @@ $home = new moodle_url('/local/competencycert/index.php');
 
 $PAGE->set_url($self);
 $PAGE->set_context($context);
-$PAGE->set_title(get_string($path ? 'editpathway' : 'addpathway', 'local_competencycert'));
+$title = get_string($path ? 'editpathway' : 'addpathway', 'local_competencycert');
+$PAGE->set_title($title);
 $PAGE->set_heading(get_string('pluginname', 'local_competencycert'));
 
 if ($path && $delete) {
@@ -74,7 +75,7 @@ if ($data = $form->get_data()) {
 }
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading($PAGE->title);
+echo $OUTPUT->heading($title);
 if (!pathway::frameworks()) {
     echo $OUTPUT->notification(get_string('noframeworks', 'local_competencycert'), 'warning');
     echo $OUTPUT->single_button(new moodle_url(

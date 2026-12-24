@@ -131,7 +131,7 @@ foreach ($users as $uid => $user) {
         $item = $p['items'][$cid];
         $row[] = $item['level'] === '' ? '—' : html_writer::span(
             s($item['level']),
-            $item['proficient'] ? 'badge bg-success text-white' : 'badge bg-secondary text-white'
+            $item['proficient'] ? 'badge bg-success text-white' : 'badge bg-secondary text-dark'
         );
     }
     $row[] = $p['achieved'] . '/' . $count;

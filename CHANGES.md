@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.4 (2026-12-24)
+- Tracking page: levels that are not mastered are readable. Pathway page: the site name no longer follows the title.
+- README: installation, quick start, permissions, data stored and known limitations.
+
 ## 1.0.3 (2026-12-24)
 - Tracking page: fixed the CSV export, which stopped on an error page.
 - Certificate: competencies that do not fit are listed on a second page; long names and texts are printed smaller.

@@ -71,7 +71,7 @@ const L = B + '/local/competencycert';
   check(resp.status() === 200 && (resp.headers()['content-type'] || '').includes('pdf'), 'pdf served ' + resp.status());
   require('fs').writeFileSync('/tmp/shots/certificate.pdf', await resp.body());
   // verify page without login
-  const code = (await require('child_process').execSync(`php -r 'define("CLI_SCRIPT",true);require "${process.env.CFGROOT||'/srv/moodle'}/config.php"; echo $DB->get_field("local_competencycert_cert","code",["number"=>"${num}"]);'`)).toString().trim();
+  const code = (await require('child_process').execSync(`php -r 'define("CLI_SCRIPT",true);require "${process.env.CFGROOT}/config.php"; echo $DB->get_field("local_competencycert_cert","code",["number"=>"${num}"]);'`)).toString().trim();
   const anon = await (await br.newContext({viewport: {width: 1000, height: 800}})).newPage();
   await anon.goto(L + '/verify.php?code=' + code.toLowerCase().replace(/-/g, ' ')); await clean(anon, 'verify');
   check((await anon.content()).includes('genuine and valid'), 'verify valid');

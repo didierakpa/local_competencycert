@@ -1,6 +1,6 @@
 <?php
 define('CLI_SCRIPT', true);
-require('/srv/moodle/config.php');
+require(getenv('CFGROOT') . '/config.php');
 require_once($CFG->dirroot . '/user/lib.php'); require_once($CFG->dirroot . '/cohort/lib.php');
 use core_competency\api; use core_competency\evidence;
 use local_competencycert\local\pathway; use local_competencycert\local\certificate;
@@ -71,6 +71,8 @@ $grade($users[3], $cids[0], 3); $grade($users[3], $cids[1], 2); $grade($users[3]
 $grade($users[4], $cids[0], 2);
 $grade($users[5], $cids[0], 3); $grade($users[5], $cids[1], 3); $grade($users[5], $cids[2], 3); $grade($users[5], $cids[4], 3);
 $cert = certificate::issue($path, (int)$users[0]->id, (int)$admin->id);
-$DB->set_field('local_competencycert_cert', 'timeissued', time() - 20 * DAYSECS, ['id' => $cert->id]);
+foreach (['timeissued', 'timeexpires'] as $field) {
+    $DB->set_field('local_competencycert_cert', $field, $cert->$field - 20 * DAYSECS, ['id' => $cert->id]);
+}
 file_put_contents("/tmp/seedids.json", json_encode(["pid"=>$pid,"pid2"=>$pid2,"olivia"=>(int)$users[2]->id,"acc1"=>$cids[0]]));
 echo "pid=$pid pid2=$pid2 cert={$cert->id} first={$users[0]->id} liam={$users[1]->id} olivia={$users[2]->id}\n";

@@ -1,5 +1,5 @@
 const {chromium} = require('playwright');
-const B = process.env.BASE || 'http://localhost:8088', L = B + '/local/planclasse';
+const B = process.env.BASE || 'http://localhost:8088';
 let ok = 0, ko = 0; const errors = [];
 const check = (c, m) => { if (c) ok++; else { ko++; console.log('FAIL', m); } };
 async function session(br, user, vp = {width: 1366, height: 900}, scale = 1) {
@@ -12,4 +12,4 @@ async function session(br, user, vp = {width: 1366, height: 900}, scale = 1) {
   await pg.waitForLoadState('networkidle'); return pg;
 }
 const clean = async (pg, m) => check(!(await pg.content()).match(/Debug info:|Fatal error|Warning<\/b>|Notice<\/b>|\[\[[a-z_:]+\]\]|debuggingmessage|Exception -/), m + ' has no PHP message ' + pg.url());
-module.exports = {chromium, B, L, check, session, clean, result: () => { console.log('ok', ok, 'fail', ko); console.log(errors.slice(0, 12).join('\n')); }};
+module.exports = {chromium, B, check, session, clean, result: () => { console.log('ok', ok, 'fail', ko); console.log(errors.slice(0, 12).join('\n')); }};

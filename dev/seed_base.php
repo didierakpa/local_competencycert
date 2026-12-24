@@ -1,6 +1,6 @@
 <?php
 define('CLI_SCRIPT', true);
-require('/srv/moodle50/config.php');
+require(getenv('CFGROOT') . '/config.php');
 require_once($CFG->dirroot . '/user/lib.php'); require_once($CFG->dirroot . '/cohort/lib.php');
 set_config('enabled', 1, 'core_competency');
 \core\session\manager::set_user(get_admin());

@@ -1,7 +1,7 @@
 <?php
 // Runs the scenarios of tests/*.php against a real site (no PHPUnit available here).
 define('CLI_SCRIPT', true);
-require(($argv[1] ?? '/srv/moodle') . '/config.php');
+require(($argv[1] ?? getenv('CFGROOT')) . '/config.php');
 require_once($CFG->dirroot . '/user/lib.php');
 require_once($CFG->dirroot . '/cohort/lib.php');
 use core_competency\api; use core_competency\evidence;

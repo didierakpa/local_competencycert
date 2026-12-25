@@ -62,7 +62,7 @@ const L = B + '/local/competencycert';
   // issue
   await Promise.all([prof.waitForNavigation(), prof.click('button:has-text("Issue the certificate")')]);
   await clean(prof, 'after issue');
-  check((await prof.content()).includes('issued.'), 'issued message');
+  check((await prof.content()).includes('Certificates issued: 1.'), 'issued message');
   const num = (await prof.content()).match(/CC-\d{4}-\d{5}/)[0];
   await prof.screenshot({path: '/tmp/shots/cc-7-issued.png', fullPage: true});
   // pdf
@@ -93,7 +93,7 @@ const L = B + '/local/competencycert';
   const ass = await session(br, 'assesseur');
   await ass.goto(L + '/track.php?id=' + pid); await clean(ass, 'assessor track');
   check(!(await ass.content()).includes('Issue the certificate'), 'assessor has no issue button');
-  check(!(await ass.content()).includes('Revoke'), 'assessor has no revoke');
+  check(await ass.locator('summary, button:has-text("Revoke")').count() === 0, 'assessor has no revoke');
   const denied = await ass.goto(L + '/pathway.php'); check((await ass.content()).match(/Sorry, but you do not currently have permissions|nopermissions/i) !== null, 'assessor cannot edit');
   await ass.goto(L + '/assess.php?id=' + pid + '&userid=' + ids2[0]); check((await ass.content()).includes('Saisir'), 'assessor can assess');
 

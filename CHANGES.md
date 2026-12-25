@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.0 (2026-12-25)
+- Tracking page: the levels of a group are set directly in the table; one button saves them and issues the certificates of
+  everybody who is ready.
+- Certificates that have expired or expire within three months are listed and can be renewed in one click.
+- Learner view: levels, what is still to master, comments and evidence. New setting, on for a new site, off after an upgrade.
+- CSV export: expired certificates are shown with their number and dates.
+
 ## 1.0.4 (2026-12-24)
 - Tracking page: levels that are not mastered are readable. Pathway page: the site name no longer follows the title.
 - README: installation, quick start, permissions, data stored and known limitations.

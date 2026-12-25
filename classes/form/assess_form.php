@@ -46,6 +46,7 @@ class assess_form extends \moodleform {
         $mform->addElement('hidden', 'userid', $user->id);
         $mform->setType('userid', PARAM_INT);
 
+        $visible = get_config('local_competencycert', 'learnerview') ? get_string('commentvisible', 'local_competencycert') : '';
         foreach (pathway::competencies((int)$path->id) as $id => $info) {
             $competency = $info['competency'];
             $uc = user_competency::get_record(['userid' => $user->id, 'competencyid' => $id]);
@@ -63,6 +64,9 @@ class assess_form extends \moodleform {
             $mform->setDefault('grade_' . $id, $grade === null ? 0 : (int)$grade);
             $mform->addElement('text', 'note_' . $id, get_string('comment', 'local_competencycert'), ['size' => 70]);
             $mform->setType('note_' . $id, PARAM_TEXT);
+            if ($visible) {
+                $mform->addElement('static', 'visible_' . $id, '', \html_writer::span($visible, 'text-muted small'));
+            }
             $mform->addElement('filemanager', 'file_' . $id, get_string('evidencefile', 'local_competencycert'), null, [
                 'subdirs' => 0, 'maxfiles' => 1, 'maxbytes' => get_user_max_upload_file_size(\context_system::instance()),
                 'accepted_types' => '*']);

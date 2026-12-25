@@ -190,6 +190,116 @@ final class certificate_test extends \advanced_testcase {
     }
 
     /**
+     * Group rating writes what changed, and ignores values that do not belong to the pathway.
+     */
+    public function test_rate_group(): void {
+        [$path, $ids, $user] = $this->setup_pathway();
+        $grades = [$user->id => [$ids[0] => 2, $ids[1] => 1, $ids[2] => 0, 999999 => 2]];
+        $this->assertSame(2, pathway::rate_group($path, $grades));
+        $this->assertSame(0, pathway::rate_group($path, $grades));
+        $this->assertSame(0, pathway::rate_group($path, [$user->id => [$ids[2] => 9]]));
+        $progress = pathway::progress($path, [$user->id])[$user->id];
+        $this->assertSame(1, $progress['achieved']);
+        $this->assertNull($progress['items'][$ids[2]]['grade']);
+
+        // Back to not rated.
+        $this->assertSame(1, pathway::rate_group($path, [$user->id => [$ids[0] => 0]]));
+        $this->assertSame(0, pathway::progress($path, [$user->id])[$user->id]['achieved']);
+
+        // Outside the cohort.
+        $path->cohortid = $this->getDataGenerator()->create_cohort()->id;
+        $this->assertSame(0, pathway::rate_group($path, [$user->id => [$ids[0] => 2]]));
+    }
+
+    /**
+     * Issuing to the group leaves out people in progress and people who already had a certificate, even revoked or expired.
+     */
+    public function test_issue_ready(): void {
+        global $DB, $USER;
+        [$path, $ids, $ready] = $this->setup_pathway();
+        $generator = $this->getDataGenerator();
+        [$progress, $valid, $revoked, $expired] = array_map(fn() => $generator->create_user(), range(1, 4));
+        foreach ([$ready, $valid, $revoked, $expired] as $user) {
+            $this->master($user->id, $ids[0]);
+            $this->master($user->id, $ids[1]);
+        }
+        $this->master($progress->id, $ids[1]);
+        certificate::issue($path, $valid->id, $USER->id);
+        certificate::revoke((int)certificate::issue($path, $revoked->id, $USER->id)->id, 'Mistake');
+        $old = certificate::issue($path, $expired->id, $USER->id);
+        $DB->set_field('local_competencycert_cert', 'timeexpires', time() - DAYSECS, ['id' => $old->id]);
+
+        $issued = certificate::issue_ready($path, $USER->id);
+        $this->assertCount(1, $issued);
+        $this->assertEquals($ready->id, $issued[0]->userid);
+        $this->assertCount(0, certificate::issue_ready($path, $USER->id));
+    }
+
+    /**
+     * Renewing issues a new certificate and does not change the previous one.
+     */
+    public function test_renew(): void {
+        global $DB, $USER;
+        [$path, $ids, $user] = $this->setup_pathway();
+        $this->master($user->id, $ids[0]);
+        $this->master($user->id, $ids[1]);
+        $old = certificate::issue($path, $user->id, $USER->id);
+        $this->assertFalse(certificate::expiring($old));
+        try {
+            certificate::renew($path, $user->id, $USER->id);
+            $this->fail('A certificate that does not expire soon must not be renewed.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('notrenewable', $e->errorcode);
+        }
+
+        $soon = time() + 10 * DAYSECS;
+        $DB->set_field('local_competencycert_cert', 'timeexpires', $soon, ['id' => $old->id]);
+        $new = certificate::renew($path, $user->id, $USER->id);
+        $this->assertGreaterThan($soon, $new->timeexpires);
+        $current = certificate::current_for_path((int)$path->id)[$user->id];
+        $this->assertEquals($new->id, $current->id);
+        $this->assertFalse(certificate::expiring($current));
+        $old = certificate::by_code($old->code);
+        $this->assertSame('valid', certificate::status($old));
+        $this->assertEquals($soon, $old->timeexpires);
+
+        // The levels must still meet the rule.
+        $DB->set_field('local_competencycert_cert', 'timeexpires', time() - DAYSECS, ['userid' => $user->id]);
+        pathway::rate_group($path, [$user->id => [$ids[0] => 1]]);
+        try {
+            certificate::renew($path, $user->id, $USER->id);
+            $this->fail('A person who does not meet the rule any more must be assessed again.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('noteligible', $e->errorcode);
+        }
+    }
+
+    /**
+     * What a learner sees: own pathways, last comment and evidence.
+     */
+    public function test_learner(): void {
+        [$path, $ids, $user] = $this->setup_pathway();
+        $this->assertCount(0, pathway::for_user($user->id));
+        pathway::rate($user->id, $ids[0], 2, 'Good work', 'https://example.com/file');
+        pathway::rate($user->id, $ids[0], 1);
+        $this->assertArrayHasKey($path->id, pathway::for_user($user->id));
+        $feedback = pathway::feedback($user->id, $ids);
+        $this->assertSame('Good work', $feedback[$ids[0]]['note']);
+        $this->assertSame('https://example.com/file', $feedback[$ids[0]]['url']);
+        $this->assertGreaterThan(0, $feedback[$ids[0]]['time']);
+        $this->assertSame(['time' => 0, 'note' => '', 'url' => ''], $feedback[$ids[1]]);
+
+        // A pathway limited to a cohort is shown to its members, even before any rating.
+        $cohort = $this->getDataGenerator()->create_cohort();
+        $path->cohortid = $cohort->id;
+        pathway::save($path);
+        $this->assertCount(0, pathway::for_user($user->id));
+        $member = $this->getDataGenerator()->create_user();
+        cohort_add_member($cohort->id, $member->id);
+        $this->assertArrayHasKey($path->id, pathway::for_user($member->id));
+    }
+
+    /**
      * A person outside the cohort cannot be assessed.
      */
     public function test_cohort_limit(): void {

@@ -87,6 +87,62 @@ class certificate {
     }
 
     /**
+     * The certificate that counts for a person in a pathway: the latest valid one, or else the latest one.
+     *
+     * @param stdClass[] $certs certificates of one person in one pathway, latest first
+     * @return stdClass|null
+     */
+    public static function current(array $certs): ?stdClass {
+        foreach ($certs as $cert) {
+            if (self::status($cert) === 'valid') {
+                return $cert;
+            }
+        }
+        return reset($certs) ?: null;
+    }
+
+    /**
+     * The certificate that counts for each holder of a pathway.
+     *
+     * @param int $pathid
+     * @return stdClass[] indexed by user id
+     */
+    public static function current_for_path(int $pathid): array {
+        $byuser = [];
+        foreach (self::for_path($pathid) as $cert) {
+            $byuser[(int)$cert->userid][] = $cert;
+        }
+        return array_map([self::class, 'current'], $byuser);
+    }
+
+    /**
+     * Has the certificate expired, or does it expire within three months?
+     *
+     * @param stdClass|null $cert
+     * @return bool
+     */
+    public static function expiring(?stdClass $cert): bool {
+        return $cert && !$cert->revoked && $cert->timeexpires && $cert->timeexpires < strtotime('+3 months');
+    }
+
+    /**
+     * Situation of a person in a pathway.
+     *
+     * @param array $progress row of pathway::progress()
+     * @param stdClass|null $current the certificate that counts
+     * @return string valid, inprogress, ready (never certified), expired or revoked (both meet the rule again)
+     */
+    public static function state(array $progress, ?stdClass $current): string {
+        if ($current && self::status($current) === 'valid') {
+            return 'valid';
+        }
+        if (!$progress['eligible']) {
+            return 'inprogress';
+        }
+        return $current ? self::status($current) : 'ready';
+    }
+
+    /**
      * A new random verification code, like K7QM-3XWD-9PTA.
      *
      * @return string
@@ -135,13 +191,64 @@ class certificate {
      * @throws moodle_exception
      */
     public static function issue(stdClass $path, int $userid, int $issuer): stdClass {
+        if (self::active((int)$path->id, $userid)) {
+            throw new moodle_exception('alreadyvalid', 'local_competencycert');
+        }
+        return self::create($path, $userid, $issuer);
+    }
+
+    /**
+     * Issue a new certificate, with the current levels, to a person whose certificate has expired or expires soon.
+     * The previous one is not changed: it stays valid until its own date.
+     *
+     * @param stdClass $path
+     * @param int $userid
+     * @param int $issuer
+     * @return stdClass the new certificate
+     * @throws moodle_exception
+     */
+    public static function renew(stdClass $path, int $userid, int $issuer): stdClass {
+        $certs = array_filter(self::for_user($userid), fn($cert) => (int)$cert->pathid === (int)$path->id);
+        if (!self::expiring(self::current($certs))) {
+            throw new moodle_exception('notrenewable', 'local_competencycert');
+        }
+        return self::create($path, $userid, $issuer);
+    }
+
+    /**
+     * Issue a certificate to everybody who meets the rule and never had one. Expired certificates are renewed
+     * and revoked ones issued again person by person.
+     *
+     * @param stdClass $path
+     * @param int $issuer
+     * @return stdClass[] the certificates
+     */
+    public static function issue_ready(stdClass $path, int $issuer): array {
+        $userids = array_keys(pathway::participants($path));
+        $current = self::current_for_path((int)$path->id);
+        $out = [];
+        foreach (pathway::progress($path, $userids) as $userid => $progress) {
+            if (self::state($progress, $current[$userid] ?? null) === 'ready') {
+                $out[] = self::create($path, $userid, $issuer);
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Create the certificate of a person who meets the rule of the pathway.
+     *
+     * @param stdClass $path
+     * @param int $userid
+     * @param int $issuer
+     * @return stdClass
+     * @throws moodle_exception
+     */
+    private static function create(stdClass $path, int $userid, int $issuer): stdClass {
         global $DB;
         $progress = pathway::progress($path, [$userid])[$userid];
         if (!$progress['eligible']) {
             throw new moodle_exception('noteligible', 'local_competencycert');
-        }
-        if (self::active((int)$path->id, $userid)) {
-            throw new moodle_exception('alreadyvalid', 'local_competencycert');
         }
         $user = $DB->get_record('user', ['id' => $userid, 'deleted' => 0], '*', MUST_EXIST);
         $items = [];

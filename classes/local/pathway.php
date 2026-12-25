@@ -24,8 +24,10 @@
 
 namespace local_competencycert\local;
 
+use core_competency\api;
 use core_competency\competency;
 use core_competency\competency_framework;
+use core_competency\evidence;
 use core_competency\user_competency;
 use stdClass;
 
@@ -312,6 +314,124 @@ class pathway {
     }
 
     /**
+     * Pathways a person follows: those of the cohorts of the person, and those open to everybody where the person was rated.
+     *
+     * @param int $userid
+     * @return stdClass[] indexed by id
+     */
+    public static function for_user(int $userid): array {
+        global $DB;
+        return $DB->get_records_sql(
+            "SELECT p.*
+               FROM {local_competencycert_path} p
+              WHERE (p.cohortid > 0 AND EXISTS (
+                        SELECT 1 FROM {cohort_members} m WHERE m.cohortid = p.cohortid AND m.userid = :member))
+                 OR (p.cohortid = 0 AND EXISTS (
+                        SELECT 1
+                          FROM {local_competencycert_comp} c
+                          JOIN {competency_usercomp} uc ON uc.competencyid = c.competencyid
+                         WHERE c.pathid = p.id AND uc.userid = :rated AND uc.grade IS NOT NULL))
+           ORDER BY p.name, p.id",
+            ['member' => $userid, 'rated' => $userid]
+        );
+    }
+
+    /**
+     * What a person can read about the ratings: date of the last one, last comment and last evidence given on the pathways.
+     *
+     * @param int $userid
+     * @param int[] $competencyids
+     * @return array competency id => ['time' => int, 'note' => string, 'url' => string]
+     */
+    public static function feedback(int $userid, array $competencyids): array {
+        global $DB;
+        $out = array_fill_keys($competencyids, ['time' => 0, 'note' => '', 'url' => '']);
+        if (!$competencyids) {
+            return $out;
+        }
+        [$in, $params] = $DB->get_in_or_equal($competencyids, SQL_PARAMS_NAMED);
+        $rows = $DB->get_records_sql(
+            "SELECT e.id, uc.competencyid, e.desccomponent, e.grade, e.note, e.url, e.timecreated
+               FROM {competency_evidence} e
+               JOIN {competency_usercomp} uc ON uc.id = e.usercompetencyid
+              WHERE uc.userid = :userid AND uc.competencyid $in
+           ORDER BY e.timecreated DESC, e.id DESC",
+            $params + ['userid' => $userid]
+        );
+        foreach ($rows as $row) {
+            $item = &$out[$row->competencyid];
+            if (!$item['time'] && $row->grade !== null) {
+                $item['time'] = (int)$row->timecreated;
+            }
+            if ($row->desccomponent === 'local_competencycert') {
+                $item['note'] = $item['note'] !== '' ? $item['note'] : trim((string)$row->note);
+                $item['url'] = $item['url'] !== '' ? $item['url'] : clean_param((string)$row->url, PARAM_URL);
+            }
+            unset($item);
+        }
+        return $out;
+    }
+
+    /**
+     * Rate a person on a competency, in the competency system of Moodle. Nothing is written when nothing changes.
+     *
+     * @param int $userid
+     * @param int $competencyid
+     * @param int $grade value on the scale, 0 for not rated
+     * @param string $note
+     * @param string $url
+     * @return bool whether something was written
+     */
+    public static function rate(int $userid, int $competencyid, int $grade, string $note = '', string $url = ''): bool {
+        global $USER;
+        $uc = user_competency::get_record(['userid' => $userid, 'competencyid' => $competencyid]);
+        $changed = $grade !== ($uc ? (int)$uc->get('grade') : 0);
+        if (!$changed && $note === '' && $url === '') {
+            return false;
+        }
+        api::add_evidence(
+            $userid,
+            $competencyid,
+            \context_user::instance($userid),
+            $changed ? evidence::ACTION_OVERRIDE : evidence::ACTION_LOG,
+            'evidence_assessed',
+            'local_competencycert',
+            fullname($USER),
+            false,
+            $url !== '' ? $url : null,
+            $changed && $grade ? $grade : null,
+            $USER->id,
+            $note !== '' ? $note : null
+        );
+        return true;
+    }
+
+    /**
+     * Rate several people. Values that do not belong to the pathway are ignored.
+     *
+     * @param stdClass $path
+     * @param array $grades user id => [competency id => value on the scale]
+     * @return int number of levels changed
+     */
+    public static function rate_group(stdClass $path, array $grades): int {
+        global $DB;
+        $max = array_map(fn($info) => count(self::scale_items($info['competency'])), self::competencies((int)$path->id));
+        $users = $DB->get_records_list('user', 'id', array_map('intval', array_keys($grades)));
+        $count = 0;
+        foreach ($users as $userid => $user) {
+            if (!self::can_assess_user($path, $user)) {
+                continue;
+            }
+            foreach ((array)$grades[$userid] as $cid => $grade) {
+                if (isset($max[$cid]) && (int)$grade >= 0 && (int)$grade <= $max[$cid]) {
+                    $count += (int)self::rate((int)$userid, (int)$cid, (int)$grade);
+                }
+            }
+        }
+        return $count;
+    }
+
+    /**
      * Tracking table of a pathway as a CSV file.
      *
      * @param stdClass $path
@@ -337,16 +457,17 @@ class pathway {
         $writer = new \csv_export_writer();
         $writer->set_filename('pathway-' . $id);
         $writer->add_data($head);
+        $current = certificate::current_for_path($id);
         foreach ($users as $uid => $user) {
             $p = $progress[$uid];
-            $cert = certificate::active($id, $uid);
+            $state = certificate::state($p, $current[$uid] ?? null);
+            $cert = $state === 'valid' || $state === 'expired' ? $current[$uid] : null;
             $row = [fullname($user), $emails[$uid]->email];
             foreach (array_keys($competencies) as $cid) {
                 $row[] = $p['items'][$cid]['level'];
             }
-            $status = $cert ? 'status_valid' : ($p['eligible'] ? 'eligible' : 'inprogress');
             $row[] = $p['achieved'] . '/' . count($competencies);
-            $row[] = get_string($status, 'local_competencycert');
+            $row[] = get_string($cert ? "status_$state" : ($p['eligible'] ? 'eligible' : 'inprogress'), 'local_competencycert');
             $row[] = $cert ? $cert->number : '';
             $row[] = $cert ? userdate($cert->timeissued, $fmt) : '';
             $row[] = $cert && $cert->timeexpires ? userdate($cert->timeexpires, $fmt) : '';

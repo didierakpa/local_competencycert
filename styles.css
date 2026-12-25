@@ -1,0 +1,10 @@
+#cc-levels .table-sm th,
+#cc-levels .table-sm td {
+    padding: 0.4rem 0.5rem;
+    vertical-align: middle;
+}
+
+#cc-levels .form-select {
+    width: 8.5rem;
+    padding-right: 1.75rem;
+}

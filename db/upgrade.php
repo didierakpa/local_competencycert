@@ -46,5 +46,13 @@ function xmldb_local_competencycert_upgrade(int $oldversion): bool {
         }
         upgrade_plugin_savepoint(true, 2026121701, 'local', 'competencycert');
     }
+
+    if ($oldversion < 2026122500) {
+        // Comments already written were not meant for learners: the site decides when to show them.
+        if (get_config('local_competencycert', 'learnerview') === false) {
+            set_config('learnerview', 0, 'local_competencycert');
+        }
+        upgrade_plugin_savepoint(true, 2026122500, 'local', 'competencycert');
+    }
     return true;
 }

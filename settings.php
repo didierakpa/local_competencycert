@@ -72,4 +72,10 @@ if ($hassiteconfig) {
         60,
         2
     ));
+    $settings->add(new admin_setting_configcheckbox(
+        'local_competencycert/learnerview',
+        get_string('learnerview', 'local_competencycert'),
+        get_string('learnerview_desc', 'local_competencycert'),
+        1
+    ));
 }

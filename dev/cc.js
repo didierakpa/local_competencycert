@@ -80,7 +80,7 @@ const L = B + '/local/competencycert';
   check((await anon.content()).includes('No certificate matches'), 'verify unknown');
   // revoke
   await prof.goto(L + '/track.php?id=' + pid);
-  await prof.fill('input[name=reason]', 'Erreur de saisie');
+  await prof.click('summary:has-text("Revoke")'); await prof.fill('input[name=reason]', 'Erreur de saisie');
   await Promise.all([prof.waitForNavigation(), prof.click('button:has-text("Revoke")')]);
   await anon.goto(L + '/verify.php?code=' + code);
   check((await anon.content()).includes('has been revoked'), 'verify revoked');

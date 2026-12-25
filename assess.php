@@ -25,8 +25,6 @@
 require_once(__DIR__ . '/../../config.php');
 
 use core_competency\api;
-use core_competency\evidence;
-use core_competency\user_competency;
 use local_competencycert\local\pathway;
 
 require_login();
@@ -57,8 +55,6 @@ if ($data = $form->get_data()) {
     $fs = get_file_storage();
     $changed = 0;
     foreach (pathway::competencies($id) as $cid => $info) {
-        $uc = user_competency::get_record(['userid' => $userid, 'competencyid' => $cid]);
-        $old = $uc && $uc->get('grade') !== null ? (int)$uc->get('grade') : 0;
         $new = (int)$data->{'grade_' . $cid};
         $note = trim((string)$data->{'note_' . $cid});
         $url = trim((string)$data->{'url_' . $cid});
@@ -70,9 +66,6 @@ if ($data = $form->get_data()) {
             'id',
             false
         )) > 0;
-        if ($new === $old && $note === '' && $url === '' && !$hasfile) {
-            continue;
-        }
         if ($hasfile) {
             // The file is kept with the person assessed; the evidence links to it and the link, if any, goes in the comment.
             $itemid = (int)$DB->get_field_sql("SELECT COALESCE(MAX(itemid), 0) + 1 FROM {files}
@@ -99,22 +92,7 @@ if ($data = $form->get_data()) {
                 $file->get_filename()
             )->out(false);
         }
-        $action = $new !== $old ? evidence::ACTION_OVERRIDE : evidence::ACTION_LOG;
-        api::add_evidence(
-            $userid,
-            $cid,
-            $usercontext,
-            $action,
-            'evidence_assessed',
-            'local_competencycert',
-            fullname($USER),
-            false,
-            $url !== '' ? $url : null,
-            $new !== $old ? ($new ?: null) : null,
-            $USER->id,
-            $note !== '' ? $note : null
-        );
-        $changed++;
+        $changed += (int)pathway::rate($userid, $cid, $new, $note, $url);
     }
     redirect($back, get_string('assessed', 'local_competencycert', $changed));
 }

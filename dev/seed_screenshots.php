@@ -66,7 +66,8 @@ $grade = function ($u, $cid, $g, $note = null) use ($admin) {
 // Emma: complete, certificate issued. Liam: complete, ready. Olivia: in progress, required missing. Noah: partial. Others: none or few.
 foreach ($cids as $c) { $grade($users[0], $c, 4); }
 foreach ([0, 1, 2, 3] as $i) { $grade($users[1], $cids[$i], $i == 3 ? 4 : 3); }
-$grade($users[2], $cids[0], 3, 'Accurate and fast in the workshop.'); $grade($users[2], $cids[2], 3); $grade($users[2], $cids[3], 2);
+$grade($users[2], $cids[0], 3, 'Accurate and fast in the workshop.'); $grade($users[2], $cids[2], 3); $grade($users[2], $cids[3], 3);
+$grade($users[2], $cids[1], 2, 'Check the credit balances again.'); $grade($users[2], $cids[4], 3, 'Clear talk, figures explained.');
 $grade($users[3], $cids[0], 3); $grade($users[3], $cids[1], 2); $grade($users[3], $cids[2], 2);
 $grade($users[4], $cids[0], 2);
 $grade($users[5], $cids[0], 3); $grade($users[5], $cids[1], 3); $grade($users[5], $cids[2], 3); $grade($users[5], $cids[4], 3);
@@ -74,5 +75,17 @@ $cert = certificate::issue($path, (int)$users[0]->id, (int)$admin->id);
 foreach (['timeissued', 'timeexpires'] as $field) {
     $DB->set_field('local_competencycert_cert', $field, $cert->$field - 20 * DAYSECS, ['id' => $cert->id]);
 }
+// Former participants whose certificates end soon.
+foreach ([['Grace', 'Palmer', -9], ['Oscar', 'Reid', 12], ['Hannah', 'Doyle', 28], ['Samuel', 'Grant', 51]] as $k => [$f, $l, $days]) {
+    $u = $DB->get_record('user', ['username' => "former$k"]) ?: $DB->get_record('user', ['id' => user_create_user((object)[
+        'username' => "former$k", 'password' => 'Test123!', 'firstname' => $f, 'lastname' => $l, 'email' => "former$k@example.com",
+        'confirmed' => 1, 'mnethostid' => $CFG->mnet_localhost_id, 'auth' => 'manual'])]);
+    foreach ($cids as $c) { $grade($u, $c, 3); }
+    $old = certificate::issue($path, (int)$u->id, (int)$admin->id);
+    $end = time() + $days * DAYSECS + ($days <=> 0) * HOURSECS;
+    $DB->update_record('local_competencycert_cert', (object)['id' => $old->id, 'timeexpires' => $end,
+        'timeissued' => strtotime('-36 months', $end)]);
+}
+set_config('learnerview', 1, 'local_competencycert');
 file_put_contents("/tmp/seedids.json", json_encode(["pid"=>$pid,"pid2"=>$pid2,"olivia"=>(int)$users[2]->id,"acc1"=>$cids[0]]));
 echo "pid=$pid pid2=$pid2 cert={$cert->id} first={$users[0]->id} liam={$users[1]->id} olivia={$users[2]->id}\n";
